@@ -659,12 +659,12 @@ export class ProceduralAnimator {
     setSlot(arr, 'shoulderL', 0, 0, 0.025 * breath);
     setSlot(arr, 'shoulderR', 0, 0, -0.025 * breath);
 
-    setArm(arr, 'L', 0.035 * Math.sin(t * 1.3), 0.05);
-    setArm(arr, 'R', 0.035 * Math.sin(t * 1.3 + 1.2), 0.05);
-    setSlot(arr, 'elbowL', -0.25 - 0.03 * breath, 0, 0);
-    setSlot(arr, 'elbowR', -0.23 - 0.03 * breath, 0, 0);
-    setSlot(arr, 'wristL', -0.06, 0, 0);
-    setSlot(arr, 'wristR', -0.06, 0, 0);
+    setArm(arr, 'L', 0.025 * Math.sin(t * 0.9), 0.075);
+    setArm(arr, 'R', 0.022 * Math.sin(t * 0.9 + 0.8), 0.07);
+    setSlot(arr, 'elbowL', -0.29 - 0.025 * breath, 0.012, 0.018);
+    setSlot(arr, 'elbowR', -0.27 - 0.022 * breath, -0.01, -0.014);
+    setSlot(arr, 'wristL', -0.075, 0.018, 0.022 * Math.sin(t * 0.7));
+    setSlot(arr, 'wristR', -0.07, -0.015, -0.018 * Math.sin(t * 0.72 + 0.4));
 
     setLeg(arr, 'L', -0.03, 0.065, -( -0.03 + 0.065 ) * 0.85, 0);
     setLeg(arr, 'R', -0.025, 0.06, -( -0.025 + 0.06 ) * 0.85, 0);
@@ -702,7 +702,8 @@ export class ProceduralAnimator {
       // Heel contact is early in stance; toe-off is late, not at mid-stance.
       const heelStrike = Math.pow(Math.max(0, c), 4.5) * load;
       const toeOff = Math.pow(Math.max(0, -c), 3.6) * load;
-      const stanceCompression = Math.sin(Math.PI * clamp(phase / Math.PI, 0, 1));
+      const cycle = ((phase % TAU) + TAU) % TAU;
+      const stanceCompression = cycle < Math.PI ? Math.sin(cycle) : 0;
       const hip = -hipAmp * c + 0.045 * Math.sin(2 * phase + sideBias);
       const knee = kneeBase
         + kneeSwing * swing
