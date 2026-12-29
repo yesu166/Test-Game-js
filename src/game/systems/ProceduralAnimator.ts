@@ -374,7 +374,7 @@ export class ProceduralAnimator {
       const bendLengths = bindPoints.slice(0, -2).map((point, index) =>
         point.distanceTo(bindPoints[index + 2]),
       );
-      const childOffsets = bones.map((bone, index) => jointBones[index + 1].position.clone());
+      const childOffsets = bones.map((_, index) => jointBones[index + 1].position.clone());
 
       return {
         kind: profileChain.kind,
