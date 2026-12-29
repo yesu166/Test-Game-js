@@ -17,6 +17,7 @@ export type CharacterControlRole = 'player' | 'companion';
 interface CapeGlowMaterial {
   material: THREE.MeshStandardMaterial;
   baseEmissive: THREE.Color;
+  baseEmissiveIntensity: number;
   glowEmissive: THREE.Color;
   phase: number;
 }
@@ -37,6 +38,7 @@ export interface CharacterOptions {
 const _moveDir = new THREE.Vector3();
 const _desiredDelta = { x: 0, y: 0, z: 0 };
 const _nextBodyPos = { x: 0, y: 0, z: 0 };
+const _emissiveScratch = new THREE.Color();
 
 /** Collider handles of both characters — excluded from character movement & camera queries. */
 export const characterColliderHandles = new Set<number>();
@@ -78,6 +80,8 @@ export class Character {
   private readonly materialBackups: MaterialBackup[] = [];
   private readonly capeGlowMaterials: CapeGlowMaterial[] = [];
   private readonly capeGlowLights: THREE.PointLight[] = [];
+  private readonly capeGlowSprites: THREE.Sprite[] = [];
+  private readonly capeGlowTextures: THREE.CanvasTexture[] = [];
   private capeGlowTime = 0;
   private _paletteApplied = false;
   private readonly physics: PhysicsWorld;
@@ -235,10 +239,11 @@ export class Character {
         if (!standard.isMeshStandardMaterial) continue;
 
         seen.add(source);
-        const glowEmissive = new THREE.Color(config.color).multiplyScalar(config.intensity);
+        const glowEmissive = new THREE.Color(config.color).multiplyScalar(0.82 * config.intensity);
         this.capeGlowMaterials.push({
           material: standard,
           baseEmissive: standard.emissive.clone(),
+          baseEmissiveIntensity: standard.emissiveIntensity,
           glowEmissive,
           phase: this.profile.phaseOffset + this.capeGlowMaterials.length * 0.37,
         });
@@ -248,15 +253,60 @@ export class Character {
     const anchorName = this.profile.scarfCapeBone
       ?? this.profile.capeRootBone
       ?? this.profile.coreBones.chest;
-    if (anchorName && config.lightIntensity > 0) {
-      const anchor = findBoneExact(this.modelRoot, anchorName);
-      const light = new THREE.PointLight(config.color, config.lightIntensity, 2.8, 2);
-      light.name = `${this.id}_CapeGlow`;
-      light.castShadow = false;
-      light.position.set(0, 0.035, -0.12);
-      anchor.add(light);
-      this.capeGlowLights.push(light);
+    if (!anchorName) return;
+
+    const anchor = findBoneExact(this.modelRoot, anchorName);
+
+    // A soft additive sprite gives the cape a visible halo without requiring a
+    // post-processing bloom pass. Depth testing keeps the glow behind the body.
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (context) {
+      const gradient = context.createRadialGradient(64, 64, 3, 64, 64, 64);
+      gradient.addColorStop(0, 'rgba(255,255,255,0.68)');
+      gradient.addColorStop(0.2, 'rgba(255,255,255,0.4)');
+      gradient.addColorStop(0.48, 'rgba(255,255,255,0.14)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 128, 128);
     }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.capeGlowTextures.push(texture);
+
+    const layers = [
+      { opacity: 0.48, width: 1.42, height: 1.58, z: -0.16 },
+      { opacity: 0.24, width: 0.9, height: 1.14, z: -0.12 },
+    ];
+    for (const layer of layers) {
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        color: config.color,
+        transparent: true,
+        opacity: layer.opacity,
+        blending: THREE.AdditiveBlending,
+        depthTest: true,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.name = `${this.id}_CapeHalo`;
+      sprite.position.set(0, 0.025, layer.z);
+      sprite.scale.set(layer.width, layer.height, 1);
+      sprite.renderOrder = 1;
+      sprite.userData.baseOpacity = layer.opacity;
+      anchor.add(sprite);
+      this.capeGlowSprites.push(sprite);
+    }
+
+    const light = new THREE.PointLight(config.color, config.lightIntensity, 3.6, 1.7);
+    light.name = `${this.id}_CapeGlowLight`;
+    light.castShadow = false;
+    light.position.set(0, 0.035, -0.2);
+    anchor.add(light);
+    this.capeGlowLights.push(light);
   }
 
   private updateCapeGlow(dt: number): void {
@@ -264,14 +314,21 @@ export class Character {
     if (!config) return;
 
     this.capeGlowTime += dt;
+    const pulseWave = Math.sin(this.capeGlowTime * 1.25 + this.profile.phaseOffset);
+    const pulse = 1 + config.pulse * pulseWave;
     for (const entry of this.capeGlowMaterials) {
-      const pulse = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15 + entry.phase));
-      // Add the cape tint on top of the source GLB emissive value; preserve its
-      // original emissive intensity and any emissive map.
-      entry.material.emissive.copy(entry.glowEmissive).multiplyScalar(pulse).add(entry.baseEmissive);
+      entry.material.emissive.copy(entry.baseEmissive)
+        .add(_emissiveScratch.copy(entry.glowEmissive).multiplyScalar(pulse));
+      entry.material.emissiveIntensity = Math.max(entry.baseEmissiveIntensity, config.intensity);
     }
 
-    const lightPulse = 0.92 + 0.08 * (0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15));
+    for (const sprite of this.capeGlowSprites) {
+      const material = sprite.material as THREE.SpriteMaterial;
+      const baseOpacity = Number(sprite.userData.baseOpacity ?? 0.4);
+      material.opacity = baseOpacity * (0.9 + 0.1 * pulse);
+    }
+
+    const lightPulse = 0.88 + 0.12 * (0.5 + 0.5 * pulse);
     for (const light of this.capeGlowLights) {
       light.intensity = config.lightIntensity * lightPulse;
     }
@@ -299,7 +356,10 @@ export class Character {
     const targetVX = moveLen > 0.0001 ? _moveDir.x * (targetSpeed / moveLen) : 0;
     const targetVZ = moveLen > 0.0001 ? _moveDir.z * (targetSpeed / moveLen) : 0;
 
-    const accelLambda = this.grounded ? 14 : 5;
+    const currentPlanarSpeed = Math.hypot(this.velX, this.velZ);
+    const accelLambda = this.grounded
+      ? (targetSpeed < currentPlanarSpeed ? 10.5 : 8.2)
+      : 4.2;
     this.velX = damp(this.velX, targetVX, accelLambda, dt);
     this.velZ = damp(this.velZ, targetVZ, accelLambda, dt);
 
@@ -411,7 +471,7 @@ export class Character {
     if (desiredSpeedSq > 0.08) {
       targetYaw = Math.atan2(this.velX, this.velZ);
     }
-    this.yaw = dampAngle(this.yaw, targetYaw, this.grounded ? 12 : 7, dt);
+    this.yaw = dampAngle(this.yaw, targetYaw, this.grounded ? 8.2 : 5.2, dt);
     this.turnRate = wrapAngle(this.yaw - this.prevYaw) / dt;
     this.yawRateAccum = damp(this.yawRateAccum, this.turnRate, 8, dt);
   }
@@ -462,6 +522,11 @@ export class Character {
     world.removeCharacterController(this.phys.controller as RAPIER.KinematicCharacterController);
     world.removeRigidBody(this.phys.body);
     this.root.removeFromParent();
+    for (const sprite of this.capeGlowSprites) {
+      sprite.removeFromParent();
+      sprite.material.dispose();
+    }
+    for (const texture of this.capeGlowTextures) texture.dispose();
     disposeObjectTree(this.root);
   }
 
@@ -486,7 +551,8 @@ export class Character {
       capeGlow: {
         materials: this.capeGlowMaterials.length,
         lights: this.capeGlowLights.length,
-        enabled: this.capeGlowMaterials.length > 0,
+        sprites: this.capeGlowSprites.length,
+        enabled: this.capeGlowMaterials.length > 0 || this.capeGlowSprites.length > 0,
       },
       validation: this.validation,
     };
