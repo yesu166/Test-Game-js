@@ -68,8 +68,8 @@ interface SecondaryItem {
 }
 
 const CAPE_SEG_WEIGHTS = [0.26, 0.3, 0.25, 0.19];
-const CAPE_SEG_STIFFNESS = [95, 72, 54, 40];
-const CAPE_SEG_DAMPING = [13, 11.5, 10.5, 9.5];
+const CAPE_SEG_STIFFNESS = [52, 34, 23, 15];
+const CAPE_SEG_DAMPING = [8.5, 6.8, 5.4, 4.2];
 
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -358,7 +358,7 @@ export class ProceduralAnimator {
     const dt = clamp(input.dt, 0.0005, 0.05);
     this.time += dt;
     const previousSmoothSpeed = this.smoothSpeed;
-    this.smoothSpeed = damp(this.smoothSpeed, input.speed, 9, dt);
+    this.smoothSpeed = damp(this.smoothSpeed, input.speed, 13, dt);
     const speedAcceleration = clamp((this.smoothSpeed - previousSmoothSpeed) / dt, -14, 14);
     this.speedAcceleration = damp(this.speedAcceleration, speedAcceleration, 10, dt);
     this.smoothVy = damp(this.smoothVy, input.verticalVelocity, 10, dt);
@@ -386,7 +386,7 @@ export class ProceduralAnimator {
     else this.state = 'Idle';
 
     // 2. Continuous gait phase integration (no phase pops during walk<->run blend).
-    const strideLength = lerp(1.1, 1.95, runMix);
+    const strideLength = lerp(1.68, 2.58, runMix);
     if (this.smoothSpeed > 0.03) {
       this.gaitPhase = (this.gaitPhase + ((this.smoothSpeed / strideLength) * TAU) * dt) % TAU;
     }
@@ -506,64 +506,73 @@ export class ProceduralAnimator {
     isRun: boolean,
   ): void {
     const p = this.gaitPhase;
-    const hipAmp = isRun ? 0.86 : 0.48;
-    const kneeBase = isRun ? 0.18 : 0.07;
-    const kneeSwing = isRun ? 1.38 : 0.82;
-    const kneeStance = isRun ? 0.2 : 0.12;
-    const armAmp = isRun ? 0.86 : 0.44;
-    const elbowBase = isRun ? 0.98 : 0.27;
-    const elbowPump = isRun ? 0.55 : 0.2;
-    const armSpread = isRun ? 0.05 : 0.08;
-    const lean = isRun ? 0.22 : 0.05;
-    const hipTwist = isRun ? 0.12 : 0.065;
-    const chestTwist = isRun ? 0.2 : 0.09;
-    const bobAmp = isRun ? 0.052 : 0.021;
+    const hipAmp = isRun ? 0.78 : 0.43;
+    const kneeBase = isRun ? 0.13 : 0.045;
+    const kneeSwing = isRun ? 1.12 : 0.62;
+    const kneeStance = isRun ? 0.11 : 0.055;
+    const armAmp = isRun ? 0.66 : 0.34;
+    const elbowBase = isRun ? 0.78 : 0.2;
+    const elbowPump = isRun ? 0.43 : 0.16;
+    const armSpread = isRun ? 0.035 : 0.065;
+    const lean = isRun ? 0.17 : 0.045;
+    const hipTwist = isRun ? 0.105 : 0.055;
+    const chestTwist = isRun ? 0.15 : 0.075;
+    const bobAmp = isRun ? 0.043 : 0.016;
+    const time = this.time;
 
-    const pL = p;
-    const pR = p + Math.PI;
-    const cL = Math.cos(pL);
-    const cR = Math.cos(pR);
+    const phaseL = p + 0.035;
+    const phaseR = p + Math.PI - 0.055;
 
-    // Left leg
-    const hipL = -hipAmp * cL;
-    const swingL = Math.max(0, -Math.sin(pL));
-    const stanceL = Math.max(0, Math.sin(pL));
-    const kneeL = kneeBase + kneeSwing * Math.pow(swingL, 0.85) + kneeStance * Math.pow(stanceL, 1.5);
-    const ankleL = -(hipL + kneeL) * 0.78;
-    const ballL = -0.35 * Math.pow(Math.max(0, -cL), 2);
-    setLeg(arr, 'L', hipL, kneeL, ankleL, ballL, isRun ? 0.03 : 0.04);
+    // Each leg has a broad weight-bearing half-cycle and a shorter, eased swing.
+    // This gives the feet a clearer plant / lift / toe-off rhythm than a raw sine.
+    const writeLeg = (phase: number, side: 'L' | 'R', sideBias: number): void => {
+      const c = Math.cos(phase);
+      const s = Math.sin(phase);
+      const swing = Math.pow(Math.max(0, -s), 0.78);
+      const load = Math.pow(Math.max(0, s), 1.25);
+      const toeOff = Math.pow(Math.max(0, s), 4.2);
+      const heelStrike = Math.pow(Math.max(0, c), 7.0);
 
-    // Right leg
-    const hipR = -hipAmp * cR;
-    const swingR = Math.max(0, -Math.sin(pR));
-    const stanceR = Math.max(0, Math.sin(pR));
-    const kneeR = kneeBase + kneeSwing * Math.pow(swingR, 0.85) + kneeStance * Math.pow(stanceR, 1.5);
-    const ankleR = -(hipR + kneeR) * 0.78;
-    const ballR = -0.35 * Math.pow(Math.max(0, -cR), 2);
-    setLeg(arr, 'R', hipR, kneeR, ankleR, ballR, isRun ? 0.03 : 0.04);
+      // A small second harmonic softens the foot reversal at each end of the stride.
+      const hip = -hipAmp * c + 0.055 * Math.sin(2 * phase + sideBias);
+      const knee = kneeBase + kneeSwing * swing + kneeStance * load * (0.35 + 0.65 * Math.max(0, c));
+      const ankle = -(hip * 0.74 + knee * 0.8) - 0.19 * toeOff + 0.1 * swing - 0.035 * heelStrike;
+      const ball = -0.36 * toeOff + 0.1 * heelStrike;
+      setLeg(arr, side, hip, knee, ankle, ball, isRun ? 0.025 : 0.035);
+    };
 
-    // Arms swing opposite to same-side leg (negative X = forward).
-    setArm(arr, 'L', armAmp * cL, armSpread);
-    setArm(arr, 'R', armAmp * cR, armSpread);
-    setSlot(arr, 'elbowL', -(elbowBase + elbowPump * (0.5 - 0.5 * cL)), 0, 0);
-    setSlot(arr, 'elbowR', -(elbowBase + elbowPump * (0.5 - 0.5 * cR)), 0, 0);
-    setSlot(arr, 'wristL', isRun ? -0.2 : -0.08, 0, 0);
-    setSlot(arr, 'wristR', isRun ? -0.2 : -0.08, 0, 0);
+    writeLeg(phaseL, 'L', 0.12);
+    writeLeg(phaseR, 'R', -0.08);
 
-    // Pelvis & spine counter-rotation and forward lean.
-    const hipsY = -hipTwist * cL;
-    const chestY = chestTwist * cL;
-    setSlot(arr, 'hips', lean * 0.2, hipsY, (isRun ? 0.05 : 0.035) * Math.sin(p));
-    setSlot(arr, 'spine', lean * 0.4, chestY * 0.45, 0);
-    setSlot(arr, 'chest', lean * 0.6, chestY * 0.55, 0);
-    setSlot(arr, 'neck', -lean * 0.3, -chestY * 0.3, 0);
-    setSlot(arr, 'head', -lean * 0.35, -chestY * 0.45, 0);
+    // Arms counter-swing with a small phase offset and a little shoulder follow-through.
+    const armL = armAmp * Math.cos(phaseL + 0.12) + 0.035 * Math.sin(2 * p + 0.3);
+    const armR = armAmp * Math.cos(phaseR - 0.09) + 0.028 * Math.sin(2 * p - 0.2);
+    setArm(arr, 'L', armL, armSpread);
+    setArm(arr, 'R', armR, armSpread * 0.94);
+    setSlot(arr, 'elbowL', -(elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseL + 0.2))), 0, 0);
+    setSlot(arr, 'elbowR', -(elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseR - 0.12))), 0, 0);
+    setSlot(arr, 'wristL', isRun ? -0.15 : -0.055, 0, 0.025 * Math.sin(p + 0.4));
+    setSlot(arr, 'wristR', isRun ? -0.17 : -0.065, 0, -0.02 * Math.sin(p - 0.3));
 
-    setSlot(arr, 'shoulderL', 0, 0, isRun ? -0.03 : 0.01);
-    setSlot(arr, 'shoulderR', 0, 0, isRun ? 0.03 : -0.01);
+    // Pelvis leads the stride while the ribcage and head lag slightly behind.
+    const pelvisTwist = -hipTwist * Math.cos(p - 0.08);
+    const ribTwist = chestTwist * Math.cos(p + 0.19);
+    const turnLean = clamp(this.smoothTurnRate * 0.022, -0.12, 0.12);
+    const sideSway = Math.sin(p * 2 + 0.35) * (isRun ? 0.018 : 0.011);
+    setSlot(arr, 'hips', lean * 0.16 + 0.012 * Math.sin(2 * p + 0.2), pelvisTwist, sideSway + turnLean);
+    setSlot(arr, 'spine', lean * 0.3 + 0.012 * Math.sin(p + 0.3), ribTwist * 0.36, -turnLean * 0.18);
+    setSlot(arr, 'chest', lean * 0.5 + 0.008 * Math.sin(p - 0.25), ribTwist * 0.64, -turnLean * 0.42);
+    setSlot(arr, 'neck', -lean * 0.16, -ribTwist * 0.42, turnLean * 0.2);
+    setSlot(arr, 'head',
+      -lean * 0.24 + 0.012 * Math.sin(time * 1.1),
+      -ribTwist * 0.5 + 0.018 * Math.sin(time * 0.8),
+      turnLean * 0.32 + 0.012 * Math.sin(p + 0.65));
 
-    // Vertical bob peaks at mid-stance (p = pi/2, 3pi/2) and troughs at foot strike (p = 0, pi).
-    bobs[slot] = -bobAmp * Math.cos(2 * p);
+    setSlot(arr, 'shoulderL', 0.018 * Math.sin(p + 0.5), 0, isRun ? -0.035 : 0.012);
+    setSlot(arr, 'shoulderR', 0.015 * Math.sin(p - 0.35), 0, isRun ? 0.03 : -0.009);
+
+    // Two gentle weight transfers per stride; no harsh vertical pogo.
+    bobs[slot] = -bobAmp * Math.cos(2 * p + 0.08) + 0.004 * Math.sin(p + 0.2);
   }
 
   private buildJumpPose(arr: Float32Array, bobs: number[], slot: number): void {
@@ -598,8 +607,8 @@ export class ProceduralAnimator {
     const t = this.time;
     const runSpeed = this.profile.runSpeed;
     const speedNorm = clamp(this.smoothSpeed / runSpeed, 0, 1.2);
-    const wind = 0.5 + 0.5 * Math.sin(t * 1.65 + this.profile.phaseOffset);
-    const gust = Math.sin(t * 0.78 + this.profile.phaseOffset) * 0.5;
+    const wind = 0.5 + 0.5 * Math.sin(t * 0.92 + this.profile.phaseOffset);
+    const gust = Math.sin(t * 0.63 + this.profile.phaseOffset) * 0.5 + Math.sin(t * 1.37 + this.profile.phaseOffset * 0.7) * 0.18;
     const rise = Math.max(0, this.smoothVy);
     const fall = Math.max(0, -this.smoothVy);
     const acceleration = clamp(this.speedAcceleration, -10, 10);
@@ -610,16 +619,16 @@ export class ProceduralAnimator {
     // The girl rig has a scarf root plus nine cape leaf bones.
     if (this.profile.scarfCapeBone) {
       const targetX = clamp(
-        0.045 + speedNorm * 0.24 + acceleration * 0.004 + fall * 0.018 + rise * 0.008 + gust * 0.018,
-        0.015,
-        0.46,
+        0.07 + speedNorm * 0.4 + acceleration * 0.005 + fall * 0.025 + rise * 0.012 + gust * 0.035,
+        0.02,
+        0.68,
       );
       [this.girlScarf.x, this.girlScarf.vx] = springStep(
-        this.girlScarf.x, this.girlScarf.vx, targetX, 42, 11.5, dt,
+        this.girlScarf.x, this.girlScarf.vx, targetX, 27, 8.2, dt,
       );
-      const targetZ = clamp(-this.smoothTurnRate * 0.03, -0.1, 0.1) + gust * 0.014;
+      const targetZ = clamp(-this.smoothTurnRate * 0.045, -0.16, 0.16) + gust * 0.026;
       [this.girlScarf.z, this.girlScarf.vz] = springStep(
-        this.girlScarf.z, this.girlScarf.vz, targetZ, 34, 10.5, dt,
+        this.girlScarf.z, this.girlScarf.vz, targetZ, 23, 7.1, dt,
       );
     }
 
@@ -627,19 +636,19 @@ export class ProceduralAnimator {
     // silhouette; per-bone springs add progressive lag and a small gravity sag.
     if (this.profile.capeChains) {
       const flareTarget = clamp(
-        0.06 + speedNorm * 0.42 + acceleration * 0.003 + fall * 0.02 + rise * 0.01 + gust * 0.022,
-        0.02,
-        0.72,
+        0.1 + speedNorm * 0.78 + acceleration * 0.005 + fall * 0.03 + rise * 0.016 + gust * 0.05,
+        0.025,
+        1.08,
       );
       [this.boyCapeMaster.x, this.boyCapeMaster.vx] = springStep(
         this.boyCapeMaster.x,
         this.boyCapeMaster.vx,
         flareTarget,
-        38,
-        11.5,
+        30,
+        8.4,
         dt,
       );
-      const sideTarget = clamp(-this.smoothTurnRate * 0.03, -0.11, 0.11) + gust * 0.015;
+      const sideTarget = clamp(-this.smoothTurnRate * 0.05, -0.18, 0.18) + gust * 0.025;
       [this.boyCapeMaster.z, this.boyCapeMaster.vz] = springStep(
         this.boyCapeMaster.z,
         this.boyCapeMaster.vz,
@@ -740,19 +749,19 @@ export class ProceduralAnimator {
         slotIdx += m.seg;
 
         const w = CAPE_SEG_WEIGHTS[m.seg] ?? 0.2;
-        const gravitySag = 0.012 * (m.seg + 1) * w;
-        const clothWave = Math.sin(t * 1.1 + m.chain * 0.83 + m.seg * 0.62);
-        let targetX = this.boyCapeMaster.x * w + gravitySag + gust * 0.008 * (m.seg + 1);
-        let targetZ = this.boyCapeMaster.z * w + clothWave * 0.006 * (m.seg + 1);
+        const gravitySag = 0.022 * (m.seg + 1) * w;
+        const clothWave = Math.sin(t * 1.03 + m.chain * 0.83 + m.seg * 0.62);
+        let targetX = this.boyCapeMaster.x * w + gravitySag + gust * 0.018 * (m.seg + 1);
+        let targetZ = this.boyCapeMaster.z * w + clothWave * 0.016 * (m.seg + 1);
         if (m.capeKind === 'front') {
           // Front shoulder drapes swing less backward and drape gently outward.
           targetX = this.boyCapeMaster.x * w * 0.55 + gravitySag * 0.55 + gust * 0.004;
           targetZ = m.sideSign * (0.03 + speedNorm * 0.07 + this.boyCapeMaster.x * 0.1) * w
-            + clothWave * 0.004 * (m.seg + 1);
+            + clothWave * 0.012 * (m.seg + 1);
         } else if (m.capeKind === 'side') {
           targetX = this.boyCapeMaster.x * w * 0.82 + gravitySag * 0.82;
           targetZ = (this.boyCapeMaster.z + m.sideSign * 0.04) * w
-            + clothWave * 0.005 * (m.seg + 1);
+            + clothWave * 0.014 * (m.seg + 1);
         }
 
         [this.boyCapeSpringX[slotIdx], this.boyCapeSpringVX[slotIdx]] = springStep(
