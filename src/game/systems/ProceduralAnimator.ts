@@ -67,12 +67,25 @@ interface SecondaryItem {
   roleIndex: number; // index into secAngles
 }
 
-const CAPE_SEG_WEIGHTS = [0.26, 0.3, 0.25, 0.19];
-const CAPE_SEG_STIFFNESS = [52, 34, 23, 15];
-const CAPE_SEG_DAMPING = [8.5, 6.8, 5.4, 4.2];
+/**
+ * One cape strip represented by five Verlet particles and four distance
+ * constraints. The last point is the unanimated terminal joint in the GLB.
+ */
+interface ClothChain {
+  kind: CapeChainKind;
+  sideSign: number;
+  bones: THREE.Bone[];
+  points: THREE.Vector3[];
+  previous: THREE.Vector3[];
+  bindPoints: THREE.Vector3[];
+  restLengths: number[];
+  bendLengths: number[];
+  childOffsets: THREE.Vector3[];
+}
 
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
 
 function setSlot(arr: Float32Array, slot: CoreSlot, rx: number, ry: number, rz: number): void {
   const i = CORE_SLOT_INDEX[slot] * 3;
@@ -125,16 +138,16 @@ export class ProceduralAnimator {
   private readonly hairSpringVZ: Float32Array;
   private hipsEntry: AnimBoneEntry | null = null;
 
-  private readonly boyCapeSpringX: Float32Array;
-  private readonly boyCapeSpringVX: Float32Array;
-  private readonly boyCapeSpringZ: Float32Array;
-  private readonly boyCapeSpringVZ: Float32Array;
   private readonly girlCapeSpringX: Float32Array;
   private readonly girlCapeSpringVX: Float32Array;
   private readonly girlCapeSpringZ: Float32Array;
   private readonly girlCapeSpringVZ: Float32Array;
-  private readonly boyCapeMaster = { x: 0.06, vx: 0, z: 0, vz: 0 };
-
+  private readonly clothChains: ClothChain[] = [];
+  private clothAccumulator = 0;
+  private readonly clothFixedDt = 1 / 120;
+  private readonly clothBoneOrientation = new THREE.Quaternion();
+  private readonly clothPredictedDir = new THREE.Vector3();
+  private readonly clothDesiredDir = new THREE.Vector3();
   private readonly girlScarf = { x: 0.05, vx: 0, z: 0, vz: 0 };
   private speedAcceleration = 0;
 
@@ -255,15 +268,14 @@ export class ProceduralAnimator {
       }
     }
 
-    // Boy cape chains
-    let capeSegTotal = 0;
+    // Boy cape chains. Each four-bone strip has a fifth terminal joint in the
+    // source GLB; that tip is simulated as a particle but is not directly animated.
     if (profile.capeChains) {
       for (let c = 0; c < profile.capeChains.length; c++) {
         const chain = profile.capeChains[c];
-        for (let s = 0; s < chain.names.length; s++) {
-          const bone = findBoneExact(rigRoot, chain.names[s]);
-          addSecondary(bone, { kind: 'boyCape', chain: c, seg: s, capeKind: chain.kind, sideSign: chain.sideSign });
-          capeSegTotal++;
+        const bones = chain.names.map((name) => findBoneExact(rigRoot, name));
+        for (let seg = 0; seg < bones.length; seg++) {
+          addSecondary(bones[seg], { kind: 'boyCape', chain: c, seg, capeKind: chain.kind, sideSign: chain.sideSign });
         }
       }
     }
@@ -273,15 +285,12 @@ export class ProceduralAnimator {
     this.hairSpringVX = new Float32Array(hairSegTotal);
     this.hairSpringZ = new Float32Array(hairSegTotal);
     this.hairSpringVZ = new Float32Array(hairSegTotal);
-    this.boyCapeSpringX = new Float32Array(capeSegTotal);
-    this.boyCapeSpringVX = new Float32Array(capeSegTotal);
-    this.boyCapeSpringZ = new Float32Array(capeSegTotal);
-    this.boyCapeSpringVZ = new Float32Array(capeSegTotal);
     const girlCapeSegTotal = profile.capeAccentBones?.length ?? 0;
     this.girlCapeSpringX = new Float32Array(girlCapeSegTotal);
     this.girlCapeSpringVX = new Float32Array(girlCapeSegTotal);
     this.girlCapeSpringZ = new Float32Array(girlCapeSegTotal);
     this.girlCapeSpringVZ = new Float32Array(girlCapeSegTotal);
+    this.clothChains.push(...this.createCapeClothChains());
 
     // Topological sort by depth below rigRoot (parents always precede children).
     const unsorted = [...boneToMeta.values()];
@@ -341,6 +350,144 @@ export class ProceduralAnimator {
     return this.invRootMat.copy(this.rigRoot.matrixWorld).invert();
   }
 
+  private createCapeClothChains(): ClothChain[] {
+    if (!this.profile.capeChains?.length) return [];
+    this.rigRoot.updateMatrixWorld(true);
+    const inverseRoot = this.invRigRootMatrix();
+
+    return this.profile.capeChains.map((profileChain) => {
+      const bones = profileChain.names.map((name) => findBoneExact(this.rigRoot, name));
+      const lastBone = bones[bones.length - 1];
+      const tipBone = lastBone.children.find((child) => (child as THREE.Bone).isBone) as THREE.Bone | undefined;
+      if (!tipBone) {
+        throw new Error(`Cape cloth setup failed: terminal joint missing below "${lastBone.name}".`);
+      }
+
+      const jointBones = [...bones, tipBone];
+      const bindPoints = jointBones.map((bone) => {
+        bone.getWorldPosition(_v1);
+        return _v1.clone().applyMatrix4(inverseRoot);
+      });
+      const restLengths = bindPoints.slice(0, -1).map((point, index) =>
+        Math.max(0.02, point.distanceTo(bindPoints[index + 1])),
+      );
+      const bendLengths = bindPoints.slice(0, -2).map((point, index) =>
+        point.distanceTo(bindPoints[index + 2]),
+      );
+      const childOffsets = bones.map((_, index) => jointBones[index + 1].position.clone());
+
+      return {
+        kind: profileChain.kind,
+        sideSign: profileChain.sideSign,
+        bones,
+        points: bindPoints.map((point) => point.clone()),
+        previous: bindPoints.map((point) => point.clone()),
+        bindPoints: bindPoints.map((point) => point.clone()),
+        restLengths,
+        bendLengths,
+        childOffsets,
+      };
+    });
+  }
+
+  /**
+   * Lightweight position-based cloth: five pinned-at-root cape strips, Verlet
+   * integration, distance constraints and weak bend resistance. The side strips
+   * get a little more wind and a softer return so their edges do not read as boards.
+   */
+  private updateCapeCloth(frameDt: number): void {
+    if (this.clothChains.length === 0) return;
+
+    this.rigRoot.updateMatrixWorld(true);
+    const inverseRoot = this.invRigRootMatrix();
+    this.clothAccumulator = Math.min(this.clothAccumulator + frameDt, 0.08);
+
+    const speedNorm = clamp(this.smoothSpeed / this.profile.runSpeed, 0, 1.15);
+    const gust = Math.sin(this.time * 0.72 + this.profile.phaseOffset) * 0.65
+      + Math.sin(this.time * 1.31 + 0.7) * 0.28;
+    const windZ = -0.75 - speedNorm * 2.35 - this.speedAcceleration * 0.14 + gust * 0.75;
+    const windX = clamp(-this.smoothTurnRate * 0.52, -2.8, 2.8)
+      + Math.sin(this.time * 0.83 + this.profile.phaseOffset) * 0.38;
+    const gravityY = -5.2 - this.smoothVy * 0.16;
+
+    while (this.clothAccumulator >= this.clothFixedDt) {
+      const dt = this.clothFixedDt;
+      const dtSq = dt * dt;
+
+      for (const chain of this.clothChains) {
+        const anchor = chain.bones[0].getWorldPosition(_v1).applyMatrix4(inverseRoot);
+        const anchorShift = _v2.subVectors(anchor, chain.points[0]);
+        if (anchorShift.lengthSq() > 0.09) {
+          // Large one-frame pose changes (respawns / hard snaps) should not stretch the cape.
+          for (let i = 1; i < chain.points.length; i++) {
+            chain.points[i].add(anchorShift);
+            chain.previous[i].add(anchorShift);
+          }
+        }
+        chain.points[0].copy(anchor);
+        chain.previous[0].copy(anchor);
+
+        const windScale = chain.kind === 'side' ? 1.22 : chain.kind === 'front' ? 0.88 : 0.72;
+        const damping = chain.kind === 'side' ? 0.991 : chain.kind === 'front' ? 0.986 : 0.982;
+        const restore = chain.kind === 'side' ? 0.55 : 0.82;
+
+        for (let i = 1; i < chain.points.length; i++) {
+          const point = chain.points[i];
+          const velocity = _v3.subVectors(point, chain.previous[i]).multiplyScalar(damping);
+          chain.previous[i].copy(point);
+          point.add(velocity);
+          point.x += windX * windScale * dtSq;
+          point.y += gravityY * dtSq;
+          point.z += windZ * windScale * dtSq;
+
+          // A weak shape-memory force stops the cape from drifting while retaining lag.
+          point.addScaledVector(_v3.subVectors(chain.bindPoints[i], point), restore * dtSq);
+          const maxOffset = chain.kind === 'side' ? 0.36 : chain.kind === 'front' ? 0.3 : 0.26;
+          const offset = _v3.subVectors(point, chain.bindPoints[i]);
+          if (offset.length() > maxOffset) {
+            point.copy(chain.bindPoints[i]).addScaledVector(offset.normalize(), maxOffset);
+          }
+        }
+
+        // Four constraint passes keep each strip close to its authored length.
+        for (let pass = 0; pass < 4; pass++) {
+          chain.points[0].copy(anchor);
+          for (let i = 0; i < chain.restLengths.length; i++) {
+            const a = chain.points[i];
+            const b = chain.points[i + 1];
+            const delta = _v3.subVectors(b, a);
+            const length = Math.max(1e-6, delta.length());
+            const error = (length - chain.restLengths[i]) / length;
+            if (i === 0) {
+              b.addScaledVector(delta, -error * 0.92);
+            } else {
+              a.addScaledVector(delta, error * 0.46);
+              b.addScaledVector(delta, -error * 0.46);
+            }
+          }
+
+          // A soft two-link constraint controls folding without making the cape rigid.
+          const bendStrength = chain.kind === 'side' ? 0.035 : 0.055;
+          for (let i = 0; i < chain.bendLengths.length; i++) {
+            const a = chain.points[i];
+            const b = chain.points[i + 2];
+            const delta = _v3.subVectors(b, a);
+            const length = Math.max(1e-6, delta.length());
+            const error = (length - chain.bendLengths[i]) / length * bendStrength;
+            if (i === 0) b.addScaledVector(delta, -error);
+            else {
+              a.addScaledVector(delta, error * 0.5);
+              b.addScaledVector(delta, -error * 0.5);
+            }
+          }
+        }
+        chain.points[0].copy(anchor);
+      }
+
+      this.clothAccumulator -= dt;
+    }
+  }
+
   private computeLowerAngle(armSlot: CoreSlot, elbowSlot: CoreSlot, restSpread: number): number {
     const armBone = findBoneExact(this.rigRoot, this.profile.coreBones[armSlot]!);
     const elbowBone = findBoneExact(this.rigRoot, this.profile.coreBones[elbowSlot]!);
@@ -363,6 +510,7 @@ export class ProceduralAnimator {
     this.speedAcceleration = damp(this.speedAcceleration, speedAcceleration, 10, dt);
     this.smoothVy = damp(this.smoothVy, input.verticalVelocity, 10, dt);
     this.smoothTurnRate = damp(this.smoothTurnRate, input.turnRate, 8, dt);
+    this.updateCapeCloth(dt);
 
     const walkSpeed = this.profile.walkSpeed;
     const runSpeed = this.profile.runSpeed;
@@ -440,8 +588,31 @@ export class ProceduralAnimator {
         rz = this.secAngles[si + 2];
       }
 
-      this.euler.set(rx, ry, rz, 'XYZ');
-      this.qDelta.setFromEuler(this.euler);
+      const meta = e.role === 'secondary' ? this.secItems[e.secIndex]?.meta : undefined;
+      if (meta?.kind === 'boyCape') {
+        const chain = this.clothChains[meta.chain];
+        const childOffset = chain?.childOffsets[meta.seg];
+        if (chain && childOffset) {
+          // qParentModel * bindQuat predicts this link's undeformed direction
+          // after the already-solved parent links. Rotate that vector toward the
+          // Verlet particle direction, so the existing skinned mesh follows cloth.
+          this.clothBoneOrientation.copy(this.qParentModel).multiply(e.bindQuat);
+          this.clothPredictedDir.copy(childOffset).applyQuaternion(this.clothBoneOrientation);
+          this.clothDesiredDir.subVectors(chain.points[meta.seg + 1], chain.points[meta.seg]);
+          if (this.clothPredictedDir.lengthSq() > 1e-8 && this.clothDesiredDir.lengthSq() > 1e-8) {
+            this.qDelta.setFromUnitVectors(this.clothPredictedDir.normalize(), this.clothDesiredDir.normalize());
+          } else {
+            this.euler.set(rx, ry, rz, 'XYZ');
+            this.qDelta.setFromEuler(this.euler);
+          }
+        } else {
+          this.euler.set(rx, ry, rz, 'XYZ');
+          this.qDelta.setFromEuler(this.euler);
+        }
+      } else {
+        this.euler.set(rx, ry, rz, 'XYZ');
+        this.qDelta.setFromEuler(this.euler);
+      }
 
       // Model-space delta applied on top of current parent frame:
       //   qCurrModel(b) = Q_delta * G(parent) * bindQuat
@@ -488,12 +659,12 @@ export class ProceduralAnimator {
     setSlot(arr, 'shoulderL', 0, 0, 0.025 * breath);
     setSlot(arr, 'shoulderR', 0, 0, -0.025 * breath);
 
-    setArm(arr, 'L', 0.035 * Math.sin(t * 1.3), 0.05);
-    setArm(arr, 'R', 0.035 * Math.sin(t * 1.3 + 1.2), 0.05);
-    setSlot(arr, 'elbowL', -0.25 - 0.03 * breath, 0, 0);
-    setSlot(arr, 'elbowR', -0.23 - 0.03 * breath, 0, 0);
-    setSlot(arr, 'wristL', -0.06, 0, 0);
-    setSlot(arr, 'wristR', -0.06, 0, 0);
+    setArm(arr, 'L', 0.025 * Math.sin(t * 0.9), 0.075);
+    setArm(arr, 'R', 0.022 * Math.sin(t * 0.9 + 0.8), 0.07);
+    setSlot(arr, 'elbowL', -0.29 - 0.025 * breath, 0.012, 0.018);
+    setSlot(arr, 'elbowR', -0.27 - 0.022 * breath, -0.01, -0.014);
+    setSlot(arr, 'wristL', -0.075, 0.018, 0.022 * Math.sin(t * 0.7));
+    setSlot(arr, 'wristR', -0.07, -0.015, -0.018 * Math.sin(t * 0.72 + 0.4));
 
     setLeg(arr, 'L', -0.03, 0.065, -( -0.03 + 0.065 ) * 0.85, 0);
     setLeg(arr, 'R', -0.025, 0.06, -( -0.025 + 0.06 ) * 0.85, 0);
@@ -506,73 +677,85 @@ export class ProceduralAnimator {
     isRun: boolean,
   ): void {
     const p = this.gaitPhase;
-    const hipAmp = isRun ? 0.78 : 0.43;
-    const kneeBase = isRun ? 0.13 : 0.045;
-    const kneeSwing = isRun ? 1.12 : 0.62;
-    const kneeStance = isRun ? 0.11 : 0.055;
-    const armAmp = isRun ? 0.66 : 0.34;
-    const elbowBase = isRun ? 0.78 : 0.2;
-    const elbowPump = isRun ? 0.43 : 0.16;
-    const armSpread = isRun ? 0.035 : 0.065;
-    const lean = isRun ? 0.17 : 0.045;
-    const hipTwist = isRun ? 0.105 : 0.055;
-    const chestTwist = isRun ? 0.15 : 0.075;
-    const bobAmp = isRun ? 0.043 : 0.016;
+    const hipAmp = isRun ? 0.73 : 0.39;
+    const kneeBase = isRun ? 0.15 : 0.055;
+    const kneeSwing = isRun ? 1.08 : 0.64;
+    const kneeStance = isRun ? 0.16 : 0.13;
+    const armAmp = isRun ? 0.55 : 0.285;
+    const elbowBase = isRun ? 0.72 : 0.34;
+    const elbowPump = isRun ? 0.25 : 0.12;
+    const armSpread = isRun ? 0.055 : 0.075;
+    const lean = isRun ? 0.16 : 0.04;
+    const hipTwist = isRun ? 0.105 : 0.06;
+    const chestTwist = isRun ? 0.15 : 0.078;
+    const bobAmp = isRun ? 0.04 : 0.014;
     const time = this.time;
 
-    const phaseL = p + 0.035;
-    const phaseR = p + Math.PI - 0.055;
+    const phaseL = p + 0.045;
+    const phaseR = p + Math.PI - 0.075;
 
-    // Each leg has a broad weight-bearing half-cycle and a shorter, eased swing.
-    // This gives the feet a clearer plant / lift / toe-off rhythm than a raw sine.
     const writeLeg = (phase: number, side: 'L' | 'R', sideBias: number): void => {
       const c = Math.cos(phase);
       const s = Math.sin(phase);
-      const swing = Math.pow(Math.max(0, -s), 0.78);
-      const load = Math.pow(Math.max(0, s), 1.25);
-      const toeOff = Math.pow(Math.max(0, s), 4.2);
-      const heelStrike = Math.pow(Math.max(0, c), 7.0);
-
-      // A small second harmonic softens the foot reversal at each end of the stride.
-      const hip = -hipAmp * c + 0.055 * Math.sin(2 * phase + sideBias);
-      const knee = kneeBase + kneeSwing * swing + kneeStance * load * (0.35 + 0.65 * Math.max(0, c));
-      const ankle = -(hip * 0.74 + knee * 0.8) - 0.19 * toeOff + 0.1 * swing - 0.035 * heelStrike;
-      const ball = -0.36 * toeOff + 0.1 * heelStrike;
-      setLeg(arr, side, hip, knee, ankle, ball, isRun ? 0.025 : 0.035);
+      const swing = Math.pow(Math.max(0, -s), 0.82);
+      const load = Math.max(0, s);
+      // Heel contact is early in stance; toe-off is late, not at mid-stance.
+      const heelStrike = Math.pow(Math.max(0, c), 4.5) * load;
+      const toeOff = Math.pow(Math.max(0, -c), 3.6) * load;
+      const cycle = ((phase % TAU) + TAU) % TAU;
+      const stanceCompression = cycle < Math.PI ? Math.sin(cycle) : 0;
+      const hip = -hipAmp * c + 0.045 * Math.sin(2 * phase + sideBias);
+      const knee = kneeBase
+        + kneeSwing * swing
+        + kneeStance * (0.22 + 0.78 * stanceCompression) * load;
+      const ankle = -(hip * 0.76 + knee * 0.78)
+        - 0.22 * toeOff
+        + 0.075 * swing
+        - 0.055 * heelStrike;
+      const ball = -0.4 * toeOff + 0.12 * heelStrike;
+      setLeg(arr, side, hip, knee, ankle, ball, isRun ? 0.025 : 0.04);
     };
 
-    writeLeg(phaseL, 'L', 0.12);
-    writeLeg(phaseR, 'R', -0.08);
+    writeLeg(phaseL, 'L', 0.14);
+    writeLeg(phaseR, 'R', -0.1);
 
-    // Arms counter-swing with a small phase offset and a little shoulder follow-through.
-    const armL = armAmp * Math.cos(phaseL + 0.12) + 0.035 * Math.sin(2 * p + 0.3);
-    const armR = armAmp * Math.cos(phaseR - 0.09) + 0.028 * Math.sin(2 * p - 0.2);
+    // Arms stay relaxed beside the torso. Upper arms counter-swing, elbows stay
+    // gently bent, and wrists counter the forearm just enough to keep the hands soft.
+    const armL = armAmp * Math.cos(phaseL + 0.18) + 0.024 * Math.sin(2 * p + 0.5);
+    const armR = armAmp * Math.cos(phaseR - 0.12) + 0.018 * Math.sin(2 * p - 0.25);
     setArm(arr, 'L', armL, armSpread);
-    setArm(arr, 'R', armR, armSpread * 0.94);
-    setSlot(arr, 'elbowL', -(elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseL + 0.2))), 0, 0);
-    setSlot(arr, 'elbowR', -(elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseR - 0.12))), 0, 0);
-    setSlot(arr, 'wristL', isRun ? -0.15 : -0.055, 0, 0.025 * Math.sin(p + 0.4));
-    setSlot(arr, 'wristR', isRun ? -0.17 : -0.065, 0, -0.02 * Math.sin(p - 0.3));
+    setArm(arr, 'R', armR, armSpread * 0.92);
 
-    // Pelvis leads the stride while the ribcage and head lag slightly behind.
+    const elbowL = elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseL + 0.26));
+    const elbowR = elbowBase + elbowPump * (0.5 - 0.5 * Math.cos(phaseR - 0.18));
+    setSlot(arr, 'elbowL', -elbowL, 0.012 * Math.sin(phaseL), 0.018);
+    setSlot(arr, 'elbowR', -elbowR, -0.01 * Math.sin(phaseR), -0.014);
+
+    const wristPitchL = -0.075 - 0.055 * Math.sin(phaseL + 0.48);
+    const wristPitchR = -0.065 - 0.048 * Math.sin(phaseR - 0.34);
+    setSlot(arr, 'wristL', wristPitchL, 0.025 * Math.sin(phaseL + 0.2), 0.03 * Math.sin(phaseL + 0.7));
+    setSlot(arr, 'wristR', wristPitchR, -0.02 * Math.sin(phaseR - 0.15), -0.026 * Math.sin(phaseR - 0.55));
+
+    // The pelvis leads; chest and shoulders lag a fraction of a beat behind.
     const pelvisTwist = -hipTwist * Math.cos(p - 0.08);
-    const ribTwist = chestTwist * Math.cos(p + 0.19);
-    const turnLean = clamp(this.smoothTurnRate * 0.022, -0.12, 0.12);
-    const sideSway = Math.sin(p * 2 + 0.35) * (isRun ? 0.018 : 0.011);
-    setSlot(arr, 'hips', lean * 0.16 + 0.012 * Math.sin(2 * p + 0.2), pelvisTwist, sideSway + turnLean);
-    setSlot(arr, 'spine', lean * 0.3 + 0.012 * Math.sin(p + 0.3), ribTwist * 0.36, -turnLean * 0.18);
-    setSlot(arr, 'chest', lean * 0.5 + 0.008 * Math.sin(p - 0.25), ribTwist * 0.64, -turnLean * 0.42);
-    setSlot(arr, 'neck', -lean * 0.16, -ribTwist * 0.42, turnLean * 0.2);
+    const ribTwist = chestTwist * Math.cos(p + 0.2);
+    const turnLean = clamp(this.smoothTurnRate * 0.022, -0.11, 0.11);
+    const sideSway = Math.sin(p * 2 + 0.28) * (isRun ? 0.018 : 0.012);
+    setSlot(arr, 'hips', lean * 0.16 + 0.01 * Math.sin(2 * p + 0.2), pelvisTwist, sideSway + turnLean);
+    setSlot(arr, 'spine', lean * 0.32 + 0.01 * Math.sin(p + 0.35), ribTwist * 0.34, -turnLean * 0.18);
+    setSlot(arr, 'chest', lean * 0.48 + 0.009 * Math.sin(p - 0.22), ribTwist * 0.66, -turnLean * 0.4);
+    setSlot(arr, 'neck', -lean * 0.15, -ribTwist * 0.4, turnLean * 0.18);
     setSlot(arr, 'head',
-      -lean * 0.24 + 0.012 * Math.sin(time * 1.1),
-      -ribTwist * 0.5 + 0.018 * Math.sin(time * 0.8),
-      turnLean * 0.32 + 0.012 * Math.sin(p + 0.65));
+      -lean * 0.2 + 0.012 * Math.sin(time * 1.1),
+      -ribTwist * 0.5 + 0.018 * Math.sin(time * 0.78),
+      turnLean * 0.3 + 0.012 * Math.sin(p + 0.62));
 
-    setSlot(arr, 'shoulderL', 0.018 * Math.sin(p + 0.5), 0, isRun ? -0.035 : 0.012);
-    setSlot(arr, 'shoulderR', 0.015 * Math.sin(p - 0.35), 0, isRun ? 0.03 : -0.009);
+    // Clavicles follow the arm swing and lift slightly during the forward reach.
+    setSlot(arr, 'shoulderL', 0.025 * Math.sin(phaseL + 0.3), 0.012 * Math.sin(p + 0.2), 0.022 * Math.sin(phaseL + 0.5));
+    setSlot(arr, 'shoulderR', 0.022 * Math.sin(phaseR - 0.25), -0.01 * Math.sin(p - 0.18), -0.019 * Math.sin(phaseR - 0.4));
 
-    // Two gentle weight transfers per stride; no harsh vertical pogo.
-    bobs[slot] = -bobAmp * Math.cos(2 * p + 0.08) + 0.004 * Math.sin(p + 0.2);
+    // Gentle double support / single support weight transfer, without pogo-bobbing.
+    bobs[slot] = -bobAmp * Math.cos(2 * p + 0.06) + 0.0035 * Math.sin(p + 0.18);
   }
 
   private buildJumpPose(arr: Float32Array, bobs: number[], slot: number): void {
@@ -629,33 +812,6 @@ export class ProceduralAnimator {
       const targetZ = clamp(-this.smoothTurnRate * 0.045, -0.16, 0.16) + gust * 0.026;
       [this.girlScarf.z, this.girlScarf.vz] = springStep(
         this.girlScarf.z, this.girlScarf.vz, targetZ, 23, 7.1, dt,
-      );
-    }
-
-    // The boy has five four-segment cape chains. A master spring drives the
-    // silhouette; per-bone springs add progressive lag and a small gravity sag.
-    if (this.profile.capeChains) {
-      const flareTarget = clamp(
-        0.1 + speedNorm * 0.78 + acceleration * 0.005 + fall * 0.03 + rise * 0.016 + gust * 0.05,
-        0.025,
-        1.08,
-      );
-      [this.boyCapeMaster.x, this.boyCapeMaster.vx] = springStep(
-        this.boyCapeMaster.x,
-        this.boyCapeMaster.vx,
-        flareTarget,
-        30,
-        8.4,
-        dt,
-      );
-      const sideTarget = clamp(-this.smoothTurnRate * 0.05, -0.18, 0.18) + gust * 0.025;
-      [this.boyCapeMaster.z, this.boyCapeMaster.vz] = springStep(
-        this.boyCapeMaster.z,
-        this.boyCapeMaster.vz,
-        sideTarget,
-        32,
-        10.5,
-        dt,
       );
     }
 
@@ -742,47 +898,6 @@ export class ProceduralAnimator {
         this.secAngles[out] = this.hairSpringX[slotIdx];
         this.secAngles[out + 1] = 0;
         this.secAngles[out + 2] = this.hairSpringZ[slotIdx];
-      } else if (m.kind === 'boyCape') {
-        // Chain-local flat spring index:
-        let slotIdx = 0;
-        for (let c = 0; c < m.chain; c++) slotIdx += this.profile.capeChains![c].names.length;
-        slotIdx += m.seg;
-
-        const w = CAPE_SEG_WEIGHTS[m.seg] ?? 0.2;
-        const gravitySag = 0.022 * (m.seg + 1) * w;
-        const clothWave = Math.sin(t * 1.03 + m.chain * 0.83 + m.seg * 0.62);
-        let targetX = this.boyCapeMaster.x * w + gravitySag + gust * 0.018 * (m.seg + 1);
-        let targetZ = this.boyCapeMaster.z * w + clothWave * 0.016 * (m.seg + 1);
-        if (m.capeKind === 'front') {
-          // Front shoulder drapes swing less backward and drape gently outward.
-          targetX = this.boyCapeMaster.x * w * 0.55 + gravitySag * 0.55 + gust * 0.004;
-          targetZ = m.sideSign * (0.03 + speedNorm * 0.07 + this.boyCapeMaster.x * 0.1) * w
-            + clothWave * 0.012 * (m.seg + 1);
-        } else if (m.capeKind === 'side') {
-          targetX = this.boyCapeMaster.x * w * 0.82 + gravitySag * 0.82;
-          targetZ = (this.boyCapeMaster.z + m.sideSign * 0.04) * w
-            + clothWave * 0.014 * (m.seg + 1);
-        }
-
-        [this.boyCapeSpringX[slotIdx], this.boyCapeSpringVX[slotIdx]] = springStep(
-          this.boyCapeSpringX[slotIdx],
-          this.boyCapeSpringVX[slotIdx],
-          targetX,
-          CAPE_SEG_STIFFNESS[m.seg] ?? 45,
-          CAPE_SEG_DAMPING[m.seg] ?? 9.5,
-          dt,
-        );
-        [this.boyCapeSpringZ[slotIdx], this.boyCapeSpringVZ[slotIdx]] = springStep(
-          this.boyCapeSpringZ[slotIdx],
-          this.boyCapeSpringVZ[slotIdx],
-          targetZ,
-          CAPE_SEG_STIFFNESS[m.seg] ?? 45,
-          CAPE_SEG_DAMPING[m.seg] ?? 9.5,
-          dt,
-        );
-        this.secAngles[out] = this.boyCapeSpringX[slotIdx];
-        this.secAngles[out + 1] = 0;
-        this.secAngles[out + 2] = this.boyCapeSpringZ[slotIdx];
       }
     }
   }
