@@ -1,0 +1,1547 @@
+{
+  "url": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-28T16:56:07.586Z",
+  "checks": [
+    {
+      "name": "Rig bone validation passed (girl & boy core bones exact)",
+      "pass": true,
+      "details": {
+        "girlCore": "19/19",
+        "boyCore": "21/21",
+        "girlBones": 45,
+        "boyBones": 110,
+        "girlSkins": 1,
+        "boySkins": 2,
+        "girlMeshes": 11,
+        "boyMeshes": 15,
+        "clips": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "GLBs contain 0 embedded clips (procedural animation only)",
+      "pass": true,
+      "details": {}
+    },
+    {
+      "name": "Skin weights valid & indices in range on all SkinnedMeshes",
+      "pass": true,
+      "details": {
+        "totalSkinnedMeshes": 26,
+        "maxWeightSumDev": 0
+      }
+    },
+    {
+      "name": "Bone world scales stay uniform (no shear / destructive rig scaling)",
+      "pass": true,
+      "details": {
+        "girl": 1.00084,
+        "boy": 1.00001
+      }
+    },
+    {
+      "name": "No NaN skinned vertices across all meshes",
+      "pass": true,
+      "details": {}
+    },
+    {
+      "name": "Boy cape skeleton attached to chest bone (follows upper body)",
+      "pass": true,
+      "details": {
+        "capeRootName": "Root_Cape_067",
+        "jointRootName": "_rootJoint_1",
+        "jointRootParent": "Chest_02_JNT_04",
+        "boyMaterials": [
+          "M_EyeLids:tex=false",
+          "SkyKid_Color:tex=true",
+          "standardSurface4:tex=true",
+          "M_Hair:tex=true",
+          "M_Cape:tex=true"
+        ]
+      }
+    },
+    {
+      "name": "Girl original textured material (rose) preserved untouched; fallback palette active on untextured only",
+      "pass": true,
+      "details": {}
+    },
+    {
+      "name": "Screenshot non-blank & colored: 01_idle_both.png",
+      "pass": true,
+      "details": {
+        "buckets": 242,
+        "stdLuma": 27.6,
+        "meanLuma": 202.2,
+        "meanRGB": [
+          195.9,
+          203.9,
+          204.5
+        ],
+        "sizeKB": 263
+      }
+    },
+    {
+      "name": "Key H toggles HUD visibility",
+      "pass": true,
+      "details": {
+        "hudBefore": true,
+        "hudAfter": false
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 01b_idle_clean_no_hud.png",
+      "pass": true,
+      "details": {
+        "buckets": 239,
+        "stdLuma": 27.6,
+        "meanLuma": 202.2,
+        "meanRGB": [
+          195.9,
+          203.9,
+          204.5
+        ],
+        "sizeKB": 215
+      }
+    },
+    {
+      "name": "Idle soles near ground (no ground clipping or floating)",
+      "pass": true,
+      "details": {
+        "girl": {
+          "feetY": 0.02,
+          "groundY": 0,
+          "feetAboveGround": 0.02,
+          "soleAboveGround": 0.0132,
+          "minMeshY": 0.0132
+        },
+        "boy": {
+          "feetY": 0.02,
+          "groundY": 0,
+          "feetAboveGround": 0.02,
+          "soleAboveGround": 0.0227,
+          "minMeshY": 0.0227
+        }
+      }
+    },
+    {
+      "name": "WASD Walk: active reaches Walk state & expected speed (~2.6 m/s)",
+      "pass": true,
+      "details": {
+        "state": "Walk",
+        "speed": 2.585,
+        "weights": {
+          "idle": 0,
+          "walk": 0.972,
+          "run": 0.028,
+          "jump": 0
+        },
+        "pos": [
+          -0.0016,
+          0.02,
+          -0.2698
+        ]
+      }
+    },
+    {
+      "name": "Walk skeletal gait: legs swing anti-phase, arms counter-swing, proportions stay natural",
+      "pass": true,
+      "details": {
+        "footLZRange": 0.7033,
+        "footRZRange": 0.7033,
+        "handLZRange": 0.3619,
+        "legAntiCorr": -0.93,
+        "armLegAntiCorr": -0.932,
+        "minHeightSpan": 1.551,
+        "maxHeightSpan": 1.609
+      }
+    },
+    {
+      "name": "SHIFT Sprint: reaches Run state, run speed (>5 m/s) & anti-phase stride",
+      "pass": true,
+      "details": {
+        "state": "Run",
+        "speed": 6.299,
+        "weights": {
+          "idle": 0,
+          "walk": 0,
+          "run": 1,
+          "jump": 0
+        },
+        "footLZRange": 1.033,
+        "legAntiCorr": -0.921
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 02_walk_run.png",
+      "pass": true,
+      "details": {
+        "buckets": 162,
+        "stdLuma": 32,
+        "meanLuma": 196.9,
+        "meanRGB": [
+          190.6,
+          198.6,
+          199.2
+        ],
+        "sizeKB": 239
+      }
+    },
+    {
+      "name": "Cape secondary motion reacts to movement (girl scarf & boy cape billow/flare)",
+      "pass": true,
+      "details": {
+        "idle": {
+          "girl": {
+            "meanLocalZ": -0.4454,
+            "minLocalZ": -0.5633,
+            "maxLocalY": 1.2199
+          },
+          "boy": {
+            "meanLocalZ": -0.0032,
+            "minLocalZ": -0.4217,
+            "maxLocalY": 1.4621
+          }
+        },
+        "run": {
+          "girl": {
+            "meanLocalZ": -0.5222,
+            "minLocalZ": -0.6553,
+            "maxLocalY": 1.2112
+          },
+          "boy": {
+            "meanLocalZ": -0.0211,
+            "minLocalZ": -0.501,
+            "maxLocalY": 1.512
+          }
+        }
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 03_jump.png",
+      "pass": true,
+      "details": {
+        "buckets": 226,
+        "stdLuma": 31.9,
+        "meanLuma": 194.9,
+        "meanRGB": [
+          188.6,
+          196.7,
+          195.9
+        ],
+        "sizeKB": 325
+      }
+    },
+    {
+      "name": "SPACE Jump: leaves ground, enters Jump state, apex ~1.2–1.7 m and lands cleanly",
+      "pass": true,
+      "details": {
+        "jumpHeight": 1.5077776622772217,
+        "maxFeetY": 1.5277776622772217,
+        "airborneFrames": 46,
+        "sawJumpState": true,
+        "jumpLanding": {
+          "grounded": true,
+          "state": "Idle",
+          "feetAboveGround": 0.02,
+          "soleAboveGround": 0.0245
+        }
+      }
+    },
+    {
+      "name": "TAB switches control authority with zero teleport of either character",
+      "pass": true,
+      "details": {
+        "girlDeltaMeters": 0,
+        "boyDeltaMeters": 0,
+        "newActive": "boy"
+      }
+    },
+    {
+      "name": "Inactive character follows autonomously (never teleports; max per-step motion bounded)",
+      "pass": true,
+      "details": {
+        "followAway": {
+          "maxCompanionStepMove": 0.0785,
+          "minCompanionFeetY": 0.0102,
+          "separationAfterFlee": 8.062
+        },
+        "followCatchup": {
+          "maxCompanionStepMove": 0.0919,
+          "minCompanionFeetY": 0.0173,
+          "maxCompanionSpeed": 4.993,
+          "sawFollowLocomotion": true,
+          "sawIndependentStates": true,
+          "finalDistance": 2.1042,
+          "companionState": "Idle",
+          "teleports": 0,
+          "girlRole": "companion",
+          "boyRole": "player"
+        }
+      }
+    },
+    {
+      "name": "Companion stays above ground (no ground clipping) and settles near leader",
+      "pass": true,
+      "details": {
+        "minYAway": 0.0102,
+        "minYCatchup": 0.0173,
+        "finalDist": 2.1042
+      }
+    },
+    {
+      "name": "HUD reflects switched active character (Boy active, Girl following)",
+      "pass": true,
+      "details": {
+        "activeName": "Boy",
+        "compState": "Idle (2.1m)"
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 04_after_tab_switch.png",
+      "pass": true,
+      "details": {
+        "buckets": 243,
+        "stdLuma": 32,
+        "meanLuma": 199.1,
+        "meanRGB": [
+          194.1,
+          200.5,
+          200
+        ],
+        "sizeKB": 284
+      }
+    },
+    {
+      "name": "Mouse camera orbit works via real mouse events",
+      "pass": true,
+      "details": {
+        "beforeYaw": 2.7646,
+        "afterYaw": 2.2046,
+        "pointerLocked": true
+      }
+    },
+    {
+      "name": "Mouse wheel zooms camera",
+      "pass": true,
+      "details": {
+        "before": 5.3,
+        "after": 3.464
+      }
+    },
+    {
+      "name": "Key R resets camera orbit behind active character",
+      "pass": true,
+      "details": {
+        "camYaw": 3.1416,
+        "charYaw": 0,
+        "behindDot": -0.9999999999730151
+      }
+    },
+    {
+      "name": "Camera collision prevents camera from clipping through wall",
+      "pass": true,
+      "details": {
+        "collided": true,
+        "currentDistance": 0.735,
+        "desiredDistance": 5.3,
+        "camX": 10.9296,
+        "wallFaceX": 11.15
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 05_camera_collision.png",
+      "pass": true,
+      "details": {
+        "buckets": 227,
+        "stdLuma": 27.7,
+        "meanLuma": 183.4,
+        "meanRGB": [
+          195.4,
+          183.5,
+          146.9
+        ],
+        "sizeKB": 449
+      }
+    },
+    {
+      "name": "Second TAB switches back to Girl",
+      "pass": true,
+      "details": {
+        "active": "girl"
+      }
+    },
+    {
+      "name": "Autostep climbs 0.3m stairs onto 1.2m terrace smoothly without jumping",
+      "pass": true,
+      "details": {
+        "finalY": 1.22,
+        "finalZ": 22.228,
+        "maxY": 1.222,
+        "state": "Idle"
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 06_stairs_terrace.png",
+      "pass": true,
+      "details": {
+        "buckets": 214,
+        "stdLuma": 33.2,
+        "meanLuma": 200.4,
+        "meanRGB": [
+          198.7,
+          201.5,
+          194
+        ],
+        "sizeKB": 258
+      }
+    },
+    {
+      "name": "Key F toggles girl fallback palette non-destructively (raw GLB materials restored when OFF)",
+      "pass": true,
+      "details": {
+        "maskOn": {
+          "color": "c94136",
+          "tex": false
+        },
+        "maskOff": {
+          "color": "ffffff",
+          "tex": false
+        }
+      }
+    },
+    {
+      "name": "Screenshot non-blank & colored: 07_girl_raw_materials_toggle_off.png",
+      "pass": true,
+      "details": {
+        "buckets": 140,
+        "stdLuma": 25.4,
+        "meanLuma": 201.6,
+        "meanRGB": [
+          192.6,
+          203.8,
+          207.1
+        ],
+        "sizeKB": 236
+      }
+    },
+    {
+      "name": "Per-frame game CPU logic budget well within 60 Hz (16.67 ms) frame budget",
+      "pass": true,
+      "details": {
+        "physicsPlusAIAvgMs": 0.101,
+        "proceduralAnimPlusCameraAvgMs": 0.128,
+        "totalGameCpuAvgMs": 0.229
+      }
+    },
+    {
+      "name": "Live RAF loop runs cleanly with stable resource counts (no leaks)",
+      "pass": true,
+      "details": {
+        "observedRafFps": 2.4,
+        "loopStats": {
+          "fps": 17.807522442030756,
+          "frameMs": 56.15604322585151,
+          "physicsSteps": 50,
+          "renderFrames": 13
+        },
+        "drawCalls": 57,
+        "triangles": 153748,
+        "geometriesBefore": 42,
+        "geometriesAfter": 42,
+        "texturesBefore": 11,
+        "texturesAfter": 11,
+        "bodiesBefore": 24,
+        "bodiesAfter": 24
+      }
+    },
+    {
+      "name": "Zero page errors (uncaught exceptions)",
+      "pass": true,
+      "details": {
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "Zero critical console errors",
+      "pass": true,
+      "details": {
+        "consoleErrors": [],
+        "warningCount": 4
+      }
+    },
+    {
+      "name": "Zero failed network requests / HTTP 4xx-5xx",
+      "pass": true,
+      "details": {
+        "failedRequests": [],
+        "httpErrors": []
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "consoleWarnings": [
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x16cc00624800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x16cc00624800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x16cc00624800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x16cc00624800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "httpErrors": [],
+  "metrics": {
+    "initial": {
+      "activeId": "girl",
+      "switchCount": 0,
+      "characters": [
+        {
+          "id": "girl",
+          "role": "player",
+          "position": [
+            -1.1491,
+            0.02,
+            -0.002
+          ],
+          "feet": [
+            -1.1491,
+            0.02,
+            -0.002
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "speed": 0.018,
+          "yaw": 2.6389,
+          "grounded": true,
+          "state": "Idle",
+          "weights": {
+            "idle": 0.934,
+            "walk": 0,
+            "run": 0,
+            "jump": 0.066
+          },
+          "paletteApplied": true,
+          "validation": {
+            "ok": true,
+            "coreBonesFound": 19,
+            "coreBonesRequired": 19,
+            "totalBonesInScene": 45,
+            "skinnedMeshes": 11,
+            "skins": 1,
+            "animationClipsInGlb": 0,
+            "bindMinY": -0.035725563649181405,
+            "bindMaxY": 1.5797869050483244,
+            "missingBones": []
+          }
+        },
+        {
+          "id": "boy",
+          "role": "companion",
+          "position": [
+            0.9941,
+            0.02,
+            0.3832
+          ],
+          "feet": [
+            0.9693,
+            0.02,
+            0.4044
+          ],
+          "velocity": [
+            -1.878,
+            0,
+            1.601
+          ],
+          "speed": 1.855,
+          "yaw": -1.2817,
+          "grounded": true,
+          "state": "Idle",
+          "weights": {
+            "idle": 0.602,
+            "walk": 0.332,
+            "run": 0,
+            "jump": 0.066
+          },
+          "paletteApplied": false,
+          "validation": {
+            "ok": true,
+            "coreBonesFound": 21,
+            "coreBonesRequired": 21,
+            "totalBonesInScene": 110,
+            "skinnedMeshes": 15,
+            "skins": 2,
+            "animationClipsInGlb": 0,
+            "bindMinY": 0.000007075184826534404,
+            "bindMaxY": 1.8984196146060457,
+            "missingBones": []
+          }
+        }
+      ],
+      "companionDistance": 2.157,
+      "camera": {
+        "position": [
+          -3.6167,
+          2.5932,
+          4.4866
+        ],
+        "yaw": 5.7805,
+        "pitch": 0.26,
+        "desiredDistance": 5.3,
+        "currentDistance": 5.3,
+        "collided": false,
+        "pivot": [
+          -1.149,
+          1.231,
+          -0.002
+        ]
+      },
+      "perf": {
+        "fps": 43.33269636965928,
+        "frameMs": 23.077262293333327,
+        "physicsSteps": 8,
+        "renderFrames": 4,
+        "drawCalls": 38,
+        "triangles": 152764,
+        "geometries": 42,
+        "textures": 11,
+        "programs": 12
+      },
+      "physics": {
+        "bodies": 24,
+        "colliders": 24
+      },
+      "skin": {
+        "girl": [
+          {
+            "meshName": "Object_7",
+            "materialName": "Body",
+            "vertexCount": 5373,
+            "nanVertices": 0,
+            "minY": 0.0214,
+            "maxY": 1.2738,
+            "minFootDelta": 0.0014,
+            "hasTexture": false,
+            "colorHex": "eadcc3",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_8",
+            "materialName": "head",
+            "vertexCount": 1416,
+            "nanVertices": 0,
+            "minY": 0.726,
+            "maxY": 1.5207,
+            "minFootDelta": 0.706,
+            "hasTexture": false,
+            "colorHex": "43322b",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_9",
+            "materialName": "mask",
+            "vertexCount": 7084,
+            "nanVertices": 0,
+            "minY": 1.3066,
+            "maxY": 1.4996,
+            "minFootDelta": 1.2866,
+            "hasTexture": false,
+            "colorHex": "c94136",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_10",
+            "materialName": "eyes",
+            "vertexCount": 6616,
+            "nanVertices": 0,
+            "minY": 1.3829,
+            "maxY": 1.4911,
+            "minFootDelta": 1.3629,
+            "hasTexture": false,
+            "colorHex": "19161d",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_11",
+            "materialName": "rose",
+            "vertexCount": 823,
+            "nanVertices": 0,
+            "minY": 1.2939,
+            "maxY": 1.3554,
+            "minFootDelta": 1.2739,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_12",
+            "materialName": "neckpiece",
+            "vertexCount": 1285,
+            "nanVertices": 0,
+            "minY": 1.14,
+            "maxY": 1.2889,
+            "minFootDelta": 1.12,
+            "hasTexture": false,
+            "colorHex": "d98b3c",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_13",
+            "materialName": "cape1",
+            "vertexCount": 1328,
+            "nanVertices": 0,
+            "minY": 0.4542,
+            "maxY": 1.2816,
+            "minFootDelta": 0.4342,
+            "hasTexture": false,
+            "colorHex": "c9432b",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_14",
+            "materialName": "cape2",
+            "vertexCount": 611,
+            "nanVertices": 0,
+            "minY": 0.7437,
+            "maxY": 1.2469,
+            "minFootDelta": 0.7237,
+            "hasTexture": false,
+            "colorHex": "c9432b",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_15",
+            "materialName": "chestpiece",
+            "vertexCount": 49,
+            "nanVertices": 0,
+            "minY": 1.0904,
+            "maxY": 1.1248,
+            "minFootDelta": 1.0704,
+            "hasTexture": false,
+            "colorHex": "d8b05a",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_16",
+            "materialName": "Belts",
+            "vertexCount": 810,
+            "nanVertices": 0,
+            "minY": 0.98,
+            "maxY": 1.1599,
+            "minFootDelta": 0.96,
+            "hasTexture": false,
+            "colorHex": "5c3d28",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_17",
+            "materialName": "hair",
+            "vertexCount": 485,
+            "nanVertices": 0,
+            "minY": 1.4221,
+            "maxY": 1.6395,
+            "minFootDelta": 1.4021,
+            "hasTexture": false,
+            "colorHex": "3a2923",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          }
+        ],
+        "boy": [
+          {
+            "meshName": "Object_8",
+            "materialName": "M_EyeLids",
+            "vertexCount": 31,
+            "nanVertices": 0,
+            "minY": 1.6199,
+            "maxY": 1.6526,
+            "minFootDelta": 1.5999,
+            "hasTexture": false,
+            "colorHex": "000000",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_10",
+            "materialName": "M_EyeLids",
+            "vertexCount": 31,
+            "nanVertices": 0,
+            "minY": 1.6157,
+            "maxY": 1.6475,
+            "minFootDelta": 1.5957,
+            "hasTexture": false,
+            "colorHex": "000000",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_12",
+            "materialName": "M_EyeLids",
+            "vertexCount": 31,
+            "nanVertices": 0,
+            "minY": 1.7135,
+            "maxY": 1.7463,
+            "minFootDelta": 1.6935,
+            "hasTexture": false,
+            "colorHex": "000000",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_14",
+            "materialName": "M_EyeLids",
+            "vertexCount": 31,
+            "nanVertices": 0,
+            "minY": 1.71,
+            "maxY": 1.742,
+            "minFootDelta": 1.69,
+            "hasTexture": false,
+            "colorHex": "000000",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_16",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 1481,
+            "nanVertices": 0,
+            "minY": 1.4853,
+            "maxY": 1.8994,
+            "minFootDelta": 1.4653,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_18",
+            "materialName": "standardSurface4",
+            "vertexCount": 56,
+            "nanVertices": 0,
+            "minY": 1.6519,
+            "maxY": 1.7117,
+            "minFootDelta": 1.6319,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_20",
+            "materialName": "standardSurface4",
+            "vertexCount": 56,
+            "nanVertices": 0,
+            "minY": 1.6475,
+            "maxY": 1.7073,
+            "minFootDelta": 1.6275,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_22",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 254,
+            "nanVertices": 0,
+            "minY": 1.5503,
+            "maxY": 1.5924,
+            "minFootDelta": 1.5303,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_24",
+            "materialName": "M_Hair",
+            "vertexCount": 8075,
+            "nanVertices": 0,
+            "minY": 1.4874,
+            "maxY": 1.9224,
+            "minFootDelta": 1.4674,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_26",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 742,
+            "nanVertices": 0,
+            "minY": 1.7667,
+            "maxY": 1.8892,
+            "minFootDelta": 1.7467,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_28",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 1635,
+            "nanVertices": 0,
+            "minY": 1.7276,
+            "maxY": 1.915,
+            "minFootDelta": 1.7076,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_30",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 14981,
+            "nanVertices": 0,
+            "minY": 1.5248,
+            "maxY": 1.8708,
+            "minFootDelta": 1.5048,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_32",
+            "materialName": "SkyKid_Color",
+            "vertexCount": 15101,
+            "nanVertices": 0,
+            "minY": 0.0274,
+            "maxY": 1.5789,
+            "minFootDelta": 0.0074,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_34",
+            "materialName": "standardSurface4",
+            "vertexCount": 186,
+            "nanVertices": 0,
+            "minY": 1.2687,
+            "maxY": 1.3251,
+            "minFootDelta": 1.2487,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          },
+          {
+            "meshName": "Object_121",
+            "materialName": "M_Cape",
+            "vertexCount": 16658,
+            "nanVertices": 0,
+            "minY": 0.7543,
+            "maxY": 1.5081,
+            "minFootDelta": 0.7343,
+            "hasTexture": true,
+            "colorHex": "ffffff",
+            "boneIndexOutOfRange": 0,
+            "weightSumMin": 1,
+            "weightSumMax": 1
+          }
+        ]
+      },
+      "bones": {
+        "girl": {
+          "hips": [
+            0,
+            0.5689,
+            -0.0013
+          ],
+          "head": [
+            0.0016,
+            1.2822,
+            0.0564
+          ],
+          "handL": [
+            0.2565,
+            0.8004,
+            0.0703
+          ],
+          "handR": [
+            -0.2553,
+            0.7973,
+            0.0646
+          ],
+          "footL": [
+            0.1073,
+            0.0282,
+            0.0016
+          ],
+          "footR": [
+            -0.1056,
+            0.027,
+            -0.0125
+          ],
+          "capeMain": [
+            -0.0016,
+            1.2097,
+            -0.0446
+          ]
+        },
+        "boy": {
+          "hips": [
+            0.0019,
+            0.8982,
+            -0.0012
+          ],
+          "head": [
+            -0.0116,
+            1.5453,
+            0.0308
+          ],
+          "handL": [
+            0.2982,
+            0.9681,
+            0.0851
+          ],
+          "handR": [
+            -0.2945,
+            0.9485,
+            0.0253
+          ],
+          "footL": [
+            0.1512,
+            0.0772,
+            -0.0759
+          ],
+          "footR": [
+            -0.1126,
+            0.0823,
+            -0.0315
+          ],
+          "capeMain": [
+            -0.0062,
+            1.1573,
+            -0.1695
+          ]
+        }
+      },
+      "maxBoneScaleAnisotropy": {
+        "girl": 1.00084,
+        "boy": 1.00001
+      },
+      "companionAIPositionsTeleported": 0
+    },
+    "runInfo": {
+      "state": "Run",
+      "speed": 6.299,
+      "weights": {
+        "idle": 0,
+        "walk": 0,
+        "run": 1,
+        "jump": 0
+      },
+      "footLZRange": 1.033,
+      "legAntiCorr": -0.921,
+      "capeRun": {
+        "meanLocalZ": -0.5222,
+        "minLocalZ": -0.6553,
+        "maxLocalY": 1.2112
+      },
+      "boyCapeRun": {
+        "meanLocalZ": -0.0211,
+        "minLocalZ": -0.501,
+        "maxLocalY": 1.512
+      },
+      "pos": [
+        0.0035,
+        0.02,
+        11.5638
+      ]
+    },
+    "capeIdleVsRun": {
+      "idle": {
+        "girl": {
+          "meanLocalZ": -0.4454,
+          "minLocalZ": -0.5633,
+          "maxLocalY": 1.2199
+        },
+        "boy": {
+          "meanLocalZ": -0.0032,
+          "minLocalZ": -0.4217,
+          "maxLocalY": 1.4621
+        }
+      },
+      "run": {
+        "girl": {
+          "meanLocalZ": -0.5222,
+          "minLocalZ": -0.6553,
+          "maxLocalY": 1.2112
+        },
+        "boy": {
+          "meanLocalZ": -0.0211,
+          "minLocalZ": -0.501,
+          "maxLocalY": 1.512
+        }
+      }
+    },
+    "jump": {
+      "jumpHeight": 1.5077776622772217,
+      "maxFeetY": 1.5277776622772217,
+      "airborneFrames": 46,
+      "sawJumpState": true
+    },
+    "companionFollow": {
+      "followAway": {
+        "maxCompanionStepMove": 0.0785,
+        "minCompanionFeetY": 0.0102,
+        "separationAfterFlee": 8.062
+      },
+      "followCatchup": {
+        "maxCompanionStepMove": 0.0919,
+        "minCompanionFeetY": 0.0173,
+        "maxCompanionSpeed": 4.993,
+        "sawFollowLocomotion": true,
+        "sawIndependentStates": true,
+        "finalDistance": 2.1042,
+        "companionState": "Idle",
+        "teleports": 0,
+        "girlRole": "companion",
+        "boyRole": "player"
+      }
+    },
+    "cameraCollision": {
+      "position": [
+        10.9296,
+        1.516,
+        4
+      ],
+      "yaw": 1.5708,
+      "pitch": 0.12,
+      "desiredDistance": 5.3,
+      "currentDistance": 0.735,
+      "collided": true,
+      "pivot": [
+        10.2,
+        1.428,
+        4
+      ],
+      "expectedWallFaceX": 11.15,
+      "camX": 10.9296
+    },
+    "stairsClimb": {
+      "finalY": 1.22,
+      "finalZ": 22.228,
+      "maxY": 1.222,
+      "state": "Idle"
+    },
+    "materialToggle": {
+      "paletteOn": {
+        "applied": true,
+        "colors": {
+          "Body": {
+            "color": "eadcc3",
+            "tex": false
+          },
+          "head": {
+            "color": "43322b",
+            "tex": false
+          },
+          "mask": {
+            "color": "c94136",
+            "tex": false
+          },
+          "eyes": {
+            "color": "19161d",
+            "tex": false
+          },
+          "rose": {
+            "color": "ffffff",
+            "tex": true
+          },
+          "neckpiece": {
+            "color": "d98b3c",
+            "tex": false
+          },
+          "cape1": {
+            "color": "c9432b",
+            "tex": false
+          },
+          "cape2": {
+            "color": "c9432b",
+            "tex": false
+          },
+          "chestpiece": {
+            "color": "d8b05a",
+            "tex": false
+          },
+          "Belts": {
+            "color": "5c3d28",
+            "tex": false
+          },
+          "hair": {
+            "color": "3a2923",
+            "tex": false
+          }
+        }
+      },
+      "paletteOff": {
+        "applied": false,
+        "colors": {
+          "Body": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "head": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "mask": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "eyes": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "rose": {
+            "color": "ffffff",
+            "tex": true
+          },
+          "neckpiece": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "cape1": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "cape2": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "chestpiece": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "Belts": {
+            "color": "ffffff",
+            "tex": false
+          },
+          "hair": {
+            "color": "ffffff",
+            "tex": false
+          }
+        }
+      },
+      "paletteRestored": true
+    },
+    "liveLoop": {
+      "observedRafFps": 2.4,
+      "loopStats": {
+        "fps": 17.807522442030756,
+        "frameMs": 56.15604322585151,
+        "physicsSteps": 50,
+        "renderFrames": 13
+      },
+      "drawCalls": 57,
+      "triangles": 153748,
+      "geometriesBefore": 42,
+      "geometriesAfter": 42,
+      "texturesBefore": 11,
+      "texturesAfter": 11,
+      "bodiesBefore": 24,
+      "bodiesAfter": 24
+    },
+    "cpuCost": {
+      "physicsPlusAIAvgMs": 0.101,
+      "proceduralAnimPlusCameraAvgMs": 0.128,
+      "totalGameCpuAvgMs": 0.229
+    }
+  },
+  "screenshots": {
+    "01_idle_both.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\01_idle_both.png",
+      "label": "Initial idle on straight base, Girl & Boy with rigs and capes",
+      "stats": {
+        "meanRGB": [
+          195.9,
+          203.9,
+          204.5
+        ],
+        "meanLuma": 202.2,
+        "stdLuma": 27.6,
+        "distinctColorBuckets": 242,
+        "onScreen": {
+          "girl": {
+            "x": 0.5,
+            "y": 0.5667,
+            "depth": 0.9557,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.3869,
+            "y": 0.4989,
+            "depth": 0.9643,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 269724
+    },
+    "01b_idle_clean_no_hud.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\01b_idle_clean_no_hud.png",
+      "label": "Clean unobstructed idle view (HUD toggled off with H)",
+      "stats": {
+        "meanRGB": [
+          195.9,
+          203.9,
+          204.5
+        ],
+        "meanLuma": 202.2,
+        "stdLuma": 27.6,
+        "distinctColorBuckets": 239,
+        "onScreen": {
+          "girl": {
+            "x": 0.5,
+            "y": 0.5667,
+            "depth": 0.9557,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.3869,
+            "y": 0.4989,
+            "depth": 0.9643,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 219883
+    },
+    "02_walk_run.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\02_walk_run.png",
+      "label": "Girl sprinting on base with cape trailing; Boy following",
+      "stats": {
+        "meanRGB": [
+          190.6,
+          198.6,
+          199.2
+        ],
+        "meanLuma": 196.9,
+        "stdLuma": 32,
+        "distinctColorBuckets": 162,
+        "onScreen": {
+          "girl": {
+            "x": 0.5004,
+            "y": 0.5547,
+            "depth": 0.9578,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 8.3931,
+            "y": -4.0197,
+            "depth": 1.8147,
+            "onScreen": false
+          }
+        }
+      },
+      "bytes": 244806
+    },
+    "03_jump.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\03_jump.png",
+      "label": "Girl mid-jump in Jump animation state above stone base",
+      "stats": {
+        "meanRGB": [
+          188.6,
+          196.7,
+          195.9
+        ],
+        "meanLuma": 194.9,
+        "stdLuma": 31.9,
+        "distinctColorBuckets": 226,
+        "onScreen": {
+          "girl": {
+            "x": 0.5,
+            "y": 0.5452,
+            "depth": 0.9555,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.6765,
+            "y": 0.6381,
+            "depth": 0.9371,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 332871
+    },
+    "04_after_tab_switch.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\04_after_tab_switch.png",
+      "label": "After TAB: Boy is active player, Girl follows as companion",
+      "stats": {
+        "meanRGB": [
+          194.1,
+          200.5,
+          200
+        ],
+        "meanLuma": 199.1,
+        "stdLuma": 32,
+        "distinctColorBuckets": 243,
+        "onScreen": {
+          "girl": {
+            "x": 0.7454,
+            "y": 0.6818,
+            "depth": 0.9444,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.5,
+            "y": 0.5764,
+            "depth": 0.9559,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 290898
+    },
+    "05_camera_collision.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\05_camera_collision.png",
+      "label": "Camera pulled in front of stone wall due to collision sweep",
+      "stats": {
+        "meanRGB": [
+          195.4,
+          183.5,
+          146.9
+        ],
+        "meanLuma": 183.4,
+        "stdLuma": 27.7,
+        "distinctColorBuckets": 227,
+        "onScreen": {
+          "girl": {
+            "x": 1.9578,
+            "y": 1.0022,
+            "depth": 0.7681,
+            "onScreen": false
+          },
+          "boy": {
+            "x": 0.5,
+            "y": 1.0327,
+            "depth": 0.6956,
+            "onScreen": false
+          }
+        }
+      },
+      "bytes": 459995
+    },
+    "06_stairs_terrace.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\06_stairs_terrace.png",
+      "label": "Climbed steps onto raised terrace",
+      "stats": {
+        "meanRGB": [
+          198.7,
+          201.5,
+          194
+        ],
+        "meanLuma": 200.4,
+        "stdLuma": 33.2,
+        "distinctColorBuckets": 214,
+        "onScreen": {
+          "girl": {
+            "x": 0.5,
+            "y": 0.5655,
+            "depth": 0.9559,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.7931,
+            "y": 0.8741,
+            "depth": 0.9042,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 264281
+    },
+    "07_girl_raw_materials_toggle_off.png": {
+      "path": "D:\\Harness\\little-lights\\screenshots\\07_girl_raw_materials_toggle_off.png",
+      "label": "Girl with raw GLB materials (Key F off) — showing untextured source materials",
+      "stats": {
+        "meanRGB": [
+          192.6,
+          203.8,
+          207.1
+        ],
+        "meanLuma": 201.6,
+        "stdLuma": 25.4,
+        "distinctColorBuckets": 140,
+        "onScreen": {
+          "girl": {
+            "x": 0.5,
+            "y": 0.6044,
+            "depth": 0.9311,
+            "onScreen": true
+          },
+          "boy": {
+            "x": 0.4452,
+            "y": 0.3227,
+            "depth": 0.9873,
+            "onScreen": true
+          }
+        }
+      },
+      "bytes": 242085
+    }
+  },
+  "finishedAt": "2026-12-28T16:56:34.164Z",
+  "summary": {
+    "totalChecks": 38,
+    "passed": 38,
+    "failed": 0
+  }
+}
