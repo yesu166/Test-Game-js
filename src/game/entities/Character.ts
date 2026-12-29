@@ -14,6 +14,12 @@ import { disposeObjectTree } from '../utils/Dispose';
 
 export type CharacterControlRole = 'player' | 'companion';
 
+interface CapeGlowMaterial {
+  material: THREE.MeshStandardMaterial;
+  baseIntensity: number;
+  phase: number;
+}
+
 interface MaterialBackup {
   mat: THREE.MeshStandardMaterial;
   paletteKey: string;
@@ -69,6 +75,9 @@ export class Character {
   private airTime = 0;
   private readonly spawnFeet = new THREE.Vector3();
   private readonly materialBackups: MaterialBackup[] = [];
+  private readonly capeGlowMaterials: CapeGlowMaterial[] = [];
+  private readonly capeGlowLights: THREE.PointLight[] = [];
+  private capeGlowTime = 0;
   private _paletteApplied = false;
   private readonly physics: PhysicsWorld;
 
@@ -154,6 +163,7 @@ export class Character {
     const soleLocalY = -this.validation.bindMinY;
     this.modelRoot.position.y = soleLocalY;
     this.modelRoot.updateMatrixWorld(true);
+    this.setupCapeGlow();
 
     this.spawnFeet.copy(spawn);
     this.feet.copy(spawn);
@@ -199,6 +209,69 @@ export class Character {
         b.mat.metalness = b.origMetalness;
         b.mat.roughness = b.origRoughness;
       }
+    }
+  }
+
+  /**
+   * Adds a restrained emissive finish to authored cape materials without replacing
+   * their textures, base colours, skinning, or bind matrices. A tiny unshadowed
+   * point light follows the cape root so the glow softly touches nearby surfaces.
+   */
+  private setupCapeGlow(): void {
+    const config = this.profile.capeGlow;
+    if (!config) return;
+
+    const materialNames = new Set(config.materials);
+    const seen = new Set<THREE.Material>();
+    this.modelRoot.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const source of materials) {
+        if (!materialNames.has(source.name) || seen.has(source)) continue;
+        const standard = source as THREE.MeshStandardMaterial;
+        if (!standard.isMeshStandardMaterial) continue;
+
+        seen.add(source);
+        standard.emissive.setHex(config.color);
+        standard.emissiveIntensity = config.intensity;
+        standard.needsUpdate = true;
+        this.capeGlowMaterials.push({
+          material: standard,
+          baseIntensity: config.intensity,
+          phase: this.profile.phaseOffset + this.capeGlowMaterials.length * 0.37,
+        });
+      }
+    });
+
+    const anchorName = this.profile.scarfCapeBone
+      ?? this.profile.capeRootBone
+      ?? this.profile.coreBones.chest;
+    if (anchorName && config.lightIntensity > 0) {
+      const anchor = findBoneExact(this.modelRoot, anchorName);
+      const light = new THREE.PointLight(config.color, config.lightIntensity, 2.8, 2);
+      light.name = `${this.id}_CapeGlow`;
+      light.castShadow = false;
+      light.position.set(0, 0.035, -0.12);
+      anchor.add(light);
+      this.capeGlowLights.push(light);
+    }
+  }
+
+  private updateCapeGlow(dt: number): void {
+    const config = this.profile.capeGlow;
+    if (!config) return;
+
+    this.capeGlowTime += dt;
+    for (const entry of this.capeGlowMaterials) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15 + entry.phase);
+      entry.material.emissiveIntensity = entry.baseIntensity + config.pulse * pulse;
+    }
+
+    const lightPulse = 0.92 + 0.08 * (0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15));
+    for (const light of this.capeGlowLights) {
+      light.intensity = config.lightIntensity * lightPulse;
     }
   }
 
@@ -357,6 +430,7 @@ export class Character {
       turnRate: this.yawRateAccum,
       dt: frameDt,
     });
+    this.updateCapeGlow(frameDt);
   }
 
   /** Test/respawn-only helper: places physics body & visual state at an explicit world point. */
@@ -407,6 +481,11 @@ export class Character {
         jump: +this.animator.weights.jump.toFixed(3),
       },
       paletteApplied: this._paletteApplied,
+      capeGlow: {
+        materials: this.capeGlowMaterials.length,
+        lights: this.capeGlowLights.length,
+        enabled: this.capeGlowMaterials.length > 0,
+      },
       validation: this.validation,
     };
   }
