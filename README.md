@@ -25,7 +25,7 @@ npm run preview
 | `W A S D` (or arrows) | Move active character (camera-relative) |
 | `Shift` | Sprint / run |
 | `Space` | Jump (0.16 s input buffer + coyote time) |
-| `Tab` | Switch active character between Girl and Boy (instant, zero teleport) |
+| `Tab` | Switch active character between Boy and Girl (instant, zero teleport) |
 | Mouse click canvas / drag | Orbit third-person camera (pointer lock with drag fallback) |
 | Mouse wheel | Zoom camera (`2.0 m – 11.5 m`) |
 | `R` | Reset camera behind active character |
@@ -47,8 +47,27 @@ Per scope instruction, **`island.glb` is intentionally NOT loaded yet**. Instead
 - Original rigs, bind matrices, skin weights and embedded textures are preserved. Both source GLBs contain **0 animation clips**, so locomotion is procedural.
 - Bone names are verified against the actual GLB hierarchies (`RigProfile.ts` / `tools/verify_bones.mjs`) — none invented.
 - `ProceduralAnimator` composes verified model-space rotation deltas (`Euler` XYZ, anatomical signs verified numerically) for blended **Idle / Walk / Run / Jump** plus spring-damper secondary motion for girl's hair/scarf/main cape and boy's hair and 5-chain cape. Each `Character` instance runs its own independent animator state.
+- The **boy is the default playable character**; the girl starts as the companion and follows through the same physics controller. TAB still swaps control authority without teleporting either character.
 - **Boy cape skeleton attachment**: the cape root `Root_Cape_067` sits under `_rootJoint_1` (world scale `0.35`), which is `attach()`ed to chest bone `Chest_02_JNT_04` (same world scale `0.35`) *before* bind snapshot. World drift at bind is `0.000000`, and the cape now follows chest lean/turn instead of staying at hip height.
 - Scale stays at natural `1.0` on `modelRoot`; the outer `root` group holds world position/yaw and `modelRoot.position.y` aligns bind-pose soles to the capsule bottom (`+0.036` girl, `0` boy).
+
+### Cape cloth motion and glow
+
+- Both capes use **rig-driven spring-damper cloth motion** on their existing authored bones; the GLB skinning, bind matrices and source files are not rewritten.
+- The girl's scarf root and nine cape-leaf bones each have independent spring state. The boy's five four-bone cape chains retain per-segment spring state with progressive lag.
+- Cape response includes movement acceleration/deceleration inertia, turning drag, low-amplitude wind gusts, a gravity-rest bias and damped settling. This is a lightweight skeletal cloth approximation, not a vertex-by-vertex or self-colliding cloth solver.
+- The cape meshes receive a soft material-emissive pulse plus one small, unshadowed point light attached to the cape rig. The girl's cape uses a rose-pink tint; the boy's cape uses a cool cyan tint.
+- Original base-colour maps and embedded textures remain in place. The glow is applied in memory only; the GLB assets remain byte-identical on disk. The existing `F` material-palette toggle continues to control the girl's untextured base colours independently of the emissive layer.
+- The added per-character cape light does not cast shadows and uses a short attenuation distance to limit scene cost.
+
+### Cape cloth motion and glow
+
+- Both capes use **rig-driven spring-damper cloth motion** on their existing authored bones; the GLB skinning, bind matrices and source files are not rewritten.
+- The girl's scarf root and nine cape-leaf bones each have independent spring state. The boy's five four-bone cape chains retain per-segment spring state with progressive lag.
+- Cape response includes movement acceleration/deceleration inertia, turning drag, low-amplitude wind gusts, a gravity-rest bias and damped settling. This is a lightweight skeletal cloth approximation, not a vertex-by-vertex or self-colliding cloth solver.
+- The cape meshes receive a soft material-emissive pulse plus one small, unshadowed point light attached to the cape rig. The girl's cape uses a rose-pink tint; the boy's cape uses a cool cyan tint.
+- Original base-colour maps and embedded textures remain in place. The glow is applied in memory only; the GLB assets remain byte-identical on disk. The existing `F` material-palette toggle continues to control the girl's untextured base colours independently of the emissive layer.
+- The added per-character cape light does not cast shadows and uses a short attenuation distance to limit scene cost.
 
 ## Physics, movement and companion
 
@@ -64,6 +83,7 @@ The source archive for the girl model contains only `2021.blend` and `textures/r
 
 - GLBs are left byte-for-byte untouched; girl's embedded `rose` texture material and boy's 3 embedded textures are never recolored.
 - Girl's 10 untextured materials receive a non-destructive fallback palette (including `.blend`'s red `mask` color `[0.8, 0.1678, 0.1586]` → `#c94136`) applied to material color/metalness/roughness in memory. Original values are backed up.
+- Both capes receive a subtle profile-specific emissive accent (rose for the girl, cyan for the boy) and a short-range, unshadowed point light. The glow is added on top of original emissive values; original base-color maps, emissive maps and source GLB files are preserved.
 - Press **`F`** (or load `?rawMaterials=1`) to restore exact raw GLB material colors — useful once original texture PNGs are supplied.
 
 ## Performance
@@ -74,7 +94,7 @@ The source archive for the girl model contains only `2021.blend` and `textures/r
 
 ## Validation
 
-Automated Playwright suite (real Chrome, WebGL2 via SwiftShader) — **38/38 checks passed on two consecutive runs**, with **0 console errors, 0 page errors, 0 failed network requests**.
+Baseline automated Playwright suite (before the cape-cloth/glow branch; real Chrome, WebGL2 via SwiftShader) — **38/38 checks passed on two consecutive runs**, with **0 console errors, 0 page errors, 0 failed network requests**. The cape-cloth/glow changes are additive and still require a fresh browser build/smoke run before merging.
 
 Results and screenshots are saved in `screenshots/`:
 

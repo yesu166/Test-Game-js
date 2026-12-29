@@ -70,6 +70,18 @@ for (const [tag, req] of [['girl', girlReq], ['boy', boyReq]]) {
   });
   const missing = req.filter((n) => !names.has(n));
   console.log(`${tag}: totalBones=${names.size} required=${req.length} missing=${JSON.stringify(missing)}`);
+
+  const expectedCapeMaterials = tag === 'girl' ? ['cape1', 'cape2'] : ['M_Cape'];
+  const foundMaterials = new Set();
+  gltf.scene.traverse((object) => {
+    const mesh = object;
+    if (!mesh.isMesh || !mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) foundMaterials.add(material.name);
+  });
+  const missingCapeMaterials = expectedCapeMaterials.filter((name) => !foundMaterials.has(name));
+  console.log(`${tag}: cape glow materials expected=${JSON.stringify(expectedCapeMaterials)} missing=${JSON.stringify(missingCapeMaterials)}`);
+  if (missingCapeMaterials.length > 0) throw new Error(`${tag} cape glow material profile is invalid.`);
   if (tag === 'boy') {
     gltf.scene.updateMatrixWorld(true);
     const rc = gltf.scene.getObjectByName('Root_Cape_067');

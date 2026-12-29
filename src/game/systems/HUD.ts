@@ -43,7 +43,7 @@ export class HUD {
       <div class="panel top-left">
         <div class="game-title">Project: Little Lights</div>
         <div class="active-row">
-          <div class="active-name" data-el="activeName">Girl</div>
+          <div class="active-name" data-el="activeName">Boy</div>
           <div class="pill">Active</div>
         </div>
         <div class="state-grid">
@@ -51,7 +51,7 @@ export class HUD {
           <span>Speed</span><span data-el="speed">0.00 m/s</span>
           <span>Grounded</span><span data-el="grounded">yes</span>
           <span>Position</span><span data-el="pos">0.0, 0.0, 0.0</span>
-          <span data-el="compName">Boy</span><span data-el="compState">Idle (0.0m)</span>
+          <span data-el="compName">Girl (follow)</span><span data-el="compState">Idle (0.0m)</span>
           <span>Camera</span><span data-el="camDist">5.3 m</span>
         </div>
       </div>

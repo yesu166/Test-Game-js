@@ -58,8 +58,19 @@ export const CORE_SLOT_INDEX: Readonly<Record<CoreSlot, number>> = CORE_SLOTS.re
 export type HairKind = 'front' | 'side' | 'back';
 export type CapeChainKind = 'middle' | 'front' | 'side';
 
+export interface CapeGlowProfile {
+  /** Exact GLTF material names used by the cape meshes. */
+  readonly materials: readonly string[];
+  readonly color: number;
+  readonly intensity: number;
+  readonly pulse: number;
+  readonly lightIntensity: number;
+}
+
 export interface RigProfile {
   readonly id: 'girl' | 'boy';
+  /** Optional subtle emissive tint and a small unshadowed light attached to the cape rig. */
+  readonly capeGlow?: CapeGlowProfile;
   readonly displayName: string;
   readonly url: string;
   /** Exact runtime bone names after THREE.GLTFLoader name sanitization. */
@@ -90,6 +101,13 @@ export interface RigProfile {
 export const GIRL_RIG: RigProfile = {
   id: 'girl',
   displayName: 'Girl',
+  capeGlow: {
+    materials: ['cape1', 'cape2'],
+    color: 0xff9bd4,
+    intensity: 0.42,
+    pulse: 0.08,
+    lightIntensity: 0.28,
+  },
   url: '/models/characters/girl.glb',
   coreBones: {
     hips: 'Hips_43',
@@ -161,6 +179,13 @@ export const GIRL_RIG: RigProfile = {
 export const BOY_RIG: RigProfile = {
   id: 'boy',
   displayName: 'Boy',
+  capeGlow: {
+    materials: ['M_Cape'],
+    color: 0x81dcff,
+    intensity: 0.36,
+    pulse: 0.07,
+    lightIntensity: 0.3,
+  },
   url: '/models/characters/boy.glb',
   coreBones: {
     hips: 'Root_02',

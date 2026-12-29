@@ -129,9 +129,14 @@ export class ProceduralAnimator {
   private readonly boyCapeSpringVX: Float32Array;
   private readonly boyCapeSpringZ: Float32Array;
   private readonly boyCapeSpringVZ: Float32Array;
+  private readonly girlCapeSpringX: Float32Array;
+  private readonly girlCapeSpringVX: Float32Array;
+  private readonly girlCapeSpringZ: Float32Array;
+  private readonly girlCapeSpringVZ: Float32Array;
   private readonly boyCapeMaster = { x: 0.06, vx: 0, z: 0, vz: 0 };
 
   private readonly girlScarf = { x: 0.05, vx: 0, z: 0, vz: 0 };
+  private speedAcceleration = 0;
 
   private readonly secAngles: Float32Array;
   private secCount = 0;
@@ -272,6 +277,11 @@ export class ProceduralAnimator {
     this.boyCapeSpringVX = new Float32Array(capeSegTotal);
     this.boyCapeSpringZ = new Float32Array(capeSegTotal);
     this.boyCapeSpringVZ = new Float32Array(capeSegTotal);
+    const girlCapeSegTotal = profile.capeAccentBones?.length ?? 0;
+    this.girlCapeSpringX = new Float32Array(girlCapeSegTotal);
+    this.girlCapeSpringVX = new Float32Array(girlCapeSegTotal);
+    this.girlCapeSpringZ = new Float32Array(girlCapeSegTotal);
+    this.girlCapeSpringVZ = new Float32Array(girlCapeSegTotal);
 
     // Topological sort by depth below rigRoot (parents always precede children).
     const unsorted = [...boneToMeta.values()];
@@ -347,7 +357,10 @@ export class ProceduralAnimator {
   update(input: AnimatorInput): void {
     const dt = clamp(input.dt, 0.0005, 0.05);
     this.time += dt;
+    const previousSmoothSpeed = this.smoothSpeed;
     this.smoothSpeed = damp(this.smoothSpeed, input.speed, 9, dt);
+    const speedAcceleration = clamp((this.smoothSpeed - previousSmoothSpeed) / dt, -14, 14);
+    this.speedAcceleration = damp(this.speedAcceleration, speedAcceleration, 10, dt);
     this.smoothVy = damp(this.smoothVy, input.verticalVelocity, 10, dt);
     this.smoothTurnRate = damp(this.smoothTurnRate, input.turnRate, 8, dt);
 
@@ -586,35 +599,53 @@ export class ProceduralAnimator {
     const runSpeed = this.profile.runSpeed;
     const speedNorm = clamp(this.smoothSpeed / runSpeed, 0, 1.2);
     const wind = 0.5 + 0.5 * Math.sin(t * 1.65 + this.profile.phaseOffset);
+    const gust = Math.sin(t * 0.78 + this.profile.phaseOffset) * 0.5;
     const rise = Math.max(0, this.smoothVy);
     const fall = Math.max(0, -this.smoothVy);
+    const acceleration = clamp(this.speedAcceleration, -10, 10);
 
-    // Girl scarf cape (Scarf1_25): positive model X billows the back cape backward/up.
+    // The cape is a rig-driven cloth approximation: each authored cape bone has
+    // its own damped spring state. Speed changes create inertia, turns add lateral
+    // drag, and a low-amplitude wind gust keeps the fabric from looking mechanical.
+    // The girl rig has a scarf root plus nine cape leaf bones.
     if (this.profile.scarfCapeBone) {
-      const targetX = clamp(0.05 + speedNorm * 0.52 + fall * 0.034 + rise * 0.012 + wind * 0.03, 0.02, 0.85);
-      [this.girlScarf.x, this.girlScarf.vx] = springStep(this.girlScarf.x, this.girlScarf.vx, targetX, 58, 10.5, dt);
-      const targetZ = clamp(this.smoothTurnRate * 0.05, -0.14, 0.14) + 0.04 * Math.sin(t * 1.3);
-      [this.girlScarf.z, this.girlScarf.vz] = springStep(this.girlScarf.z, this.girlScarf.vz, targetZ, 45, 10, dt);
+      const targetX = clamp(
+        0.045 + speedNorm * 0.24 + acceleration * 0.004 + fall * 0.018 + rise * 0.008 + gust * 0.018,
+        0.015,
+        0.46,
+      );
+      [this.girlScarf.x, this.girlScarf.vx] = springStep(
+        this.girlScarf.x, this.girlScarf.vx, targetX, 42, 11.5, dt,
+      );
+      const targetZ = clamp(-this.smoothTurnRate * 0.03, -0.1, 0.1) + gust * 0.014;
+      [this.girlScarf.z, this.girlScarf.vz] = springStep(
+        this.girlScarf.z, this.girlScarf.vz, targetZ, 34, 10.5, dt,
+      );
     }
 
-    // Boy master cape flare spring + per-segment progressive lag springs.
+    // The boy has five four-segment cape chains. A master spring drives the
+    // silhouette; per-bone springs add progressive lag and a small gravity sag.
     if (this.profile.capeChains) {
-      const flareTarget = clamp(0.07 + speedNorm * 0.62 + fall * 0.032 + rise * 0.016 + wind * 0.04, 0.02, 1.05);
+      const flareTarget = clamp(
+        0.06 + speedNorm * 0.42 + acceleration * 0.003 + fall * 0.02 + rise * 0.01 + gust * 0.022,
+        0.02,
+        0.72,
+      );
       [this.boyCapeMaster.x, this.boyCapeMaster.vx] = springStep(
         this.boyCapeMaster.x,
         this.boyCapeMaster.vx,
         flareTarget,
-        48,
-        9.5,
+        38,
+        11.5,
         dt,
       );
-      const sideTarget = clamp(-this.smoothTurnRate * 0.05, -0.18, 0.18) + 0.04 * Math.sin(t * 1.5);
+      const sideTarget = clamp(-this.smoothTurnRate * 0.03, -0.11, 0.11) + gust * 0.015;
       [this.boyCapeMaster.z, this.boyCapeMaster.vz] = springStep(
         this.boyCapeMaster.z,
         this.boyCapeMaster.vz,
         sideTarget,
-        40,
-        9,
+        32,
+        10.5,
         dt,
       );
     }
@@ -626,12 +657,32 @@ export class ProceduralAnimator {
 
       if (m.kind === 'girlScarf') {
         this.secAngles[out] = this.girlScarf.x;
-        this.secAngles[out + 1] = 0.025 * Math.sin(t * 0.9);
+        this.secAngles[out + 1] = gust * 0.012;
         this.secAngles[out + 2] = this.girlScarf.z;
       } else if (m.kind === 'girlCapeAccent') {
-        this.secAngles[out] = 0.025 * speedNorm + 0.02 * Math.sin(t * 2.1 + m.index * 1.3);
+        const leafWeight = 0.65 + (m.index % 4) * 0.12;
+        const leafPhase = t * 1.15 + m.index * 0.72;
+        const targetX = clamp(
+          (0.018 + speedNorm * 0.09 + acceleration * 0.002 + gust * 0.012) * leafWeight,
+          -0.025,
+          0.18,
+        );
+        const targetZ = clamp(
+          m.sideSign * (0.015 + speedNorm * 0.04 * leafWeight)
+            - this.smoothTurnRate * 0.006
+            + Math.sin(leafPhase) * 0.012,
+          -0.12,
+          0.12,
+        );
+        [this.girlCapeSpringX[m.index], this.girlCapeSpringVX[m.index]] = springStep(
+          this.girlCapeSpringX[m.index], this.girlCapeSpringVX[m.index], targetX, 42, 9.8, dt,
+        );
+        [this.girlCapeSpringZ[m.index], this.girlCapeSpringVZ[m.index]] = springStep(
+          this.girlCapeSpringZ[m.index], this.girlCapeSpringVZ[m.index], targetZ, 38, 9.2, dt,
+        );
+        this.secAngles[out] = this.girlCapeSpringX[m.index];
         this.secAngles[out + 1] = 0;
-        this.secAngles[out + 2] = m.sideSign * (0.02 + 0.035 * speedNorm);
+        this.secAngles[out + 2] = this.girlCapeSpringZ[m.index];
       } else if (m.kind === 'hair') {
         // Compute chain-local spring slot index by summing prior chain lengths.
         let slotIdx = 0;
@@ -689,15 +740,19 @@ export class ProceduralAnimator {
         slotIdx += m.seg;
 
         const w = CAPE_SEG_WEIGHTS[m.seg] ?? 0.2;
-        let targetX = this.boyCapeMaster.x * w;
-        let targetZ = this.boyCapeMaster.z * w;
+        const gravitySag = 0.012 * (m.seg + 1) * w;
+        const clothWave = Math.sin(t * 1.1 + m.chain * 0.83 + m.seg * 0.62);
+        let targetX = this.boyCapeMaster.x * w + gravitySag + gust * 0.008 * (m.seg + 1);
+        let targetZ = this.boyCapeMaster.z * w + clothWave * 0.006 * (m.seg + 1);
         if (m.capeKind === 'front') {
           // Front shoulder drapes swing less backward and drape gently outward.
-          targetX = this.boyCapeMaster.x * w * 0.55;
-          targetZ = m.sideSign * (0.03 + speedNorm * 0.1 + this.boyCapeMaster.x * 0.12) * w;
+          targetX = this.boyCapeMaster.x * w * 0.55 + gravitySag * 0.55 + gust * 0.004;
+          targetZ = m.sideSign * (0.03 + speedNorm * 0.07 + this.boyCapeMaster.x * 0.1) * w
+            + clothWave * 0.004 * (m.seg + 1);
         } else if (m.capeKind === 'side') {
-          targetX = this.boyCapeMaster.x * w * 0.82;
-          targetZ = (this.boyCapeMaster.z + m.sideSign * 0.05) * w;
+          targetX = this.boyCapeMaster.x * w * 0.82 + gravitySag * 0.82;
+          targetZ = (this.boyCapeMaster.z + m.sideSign * 0.04) * w
+            + clothWave * 0.005 * (m.seg + 1);
         }
 
         [this.boyCapeSpringX[slotIdx], this.boyCapeSpringVX[slotIdx]] = springStep(
