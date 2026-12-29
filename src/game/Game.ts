@@ -54,7 +54,7 @@ export class Game {
   readonly cameraRig: ThirdPersonCamera;
   readonly hud: HUD;
 
-  activeIndex = 0;
+  activeIndex = 1; // Start as the boy; the girl follows as the companion.
   switchCount = 0;
   /** When true, RAF renders normally but fixed physics only advances via stepPhysics(). */
   manualPhysics = false;
@@ -79,8 +79,8 @@ export class Game {
     this.physics = physics;
     this.world = world;
     this.characters = [girl, boy];
-    this.characters[0].role = 'player';
-    this.characters[1].role = 'companion';
+    this.characters[this.activeIndex].role = 'player';
+    this.characters[1 - this.activeIndex].role = 'companion';
     this.characters[0].setFallbackPalette(!rawMaterials);
     this.characters[1].setFallbackPalette(!rawMaterials);
 
