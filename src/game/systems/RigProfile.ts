@@ -104,9 +104,9 @@ export const GIRL_RIG: RigProfile = {
   capeGlow: {
     materials: ['cape1', 'cape2'],
     color: 0xff9bd4,
-    intensity: 0.42,
-    pulse: 0.08,
-    lightIntensity: 0.28,
+    intensity: 1.15,
+    pulse: 0.15,
+    lightIntensity: 0.92,
   },
   url: '/models/characters/girl.glb',
   coreBones: {
@@ -182,9 +182,9 @@ export const BOY_RIG: RigProfile = {
   capeGlow: {
     materials: ['M_Cape'],
     color: 0x81dcff,
-    intensity: 0.36,
-    pulse: 0.07,
-    lightIntensity: 0.3,
+    intensity: 1.38,
+    pulse: 0.18,
+    lightIntensity: 1.18,
   },
   url: '/models/characters/boy.glb',
   coreBones: {
