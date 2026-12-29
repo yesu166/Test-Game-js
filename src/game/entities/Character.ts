@@ -16,7 +16,8 @@ export type CharacterControlRole = 'player' | 'companion';
 
 interface CapeGlowMaterial {
   material: THREE.MeshStandardMaterial;
-  baseIntensity: number;
+  baseEmissive: THREE.Color;
+  glowEmissive: THREE.Color;
   phase: number;
 }
 
@@ -234,12 +235,11 @@ export class Character {
         if (!standard.isMeshStandardMaterial) continue;
 
         seen.add(source);
-        standard.emissive.setHex(config.color);
-        standard.emissiveIntensity = config.intensity;
-        standard.needsUpdate = true;
+        const glowEmissive = new THREE.Color(config.color).multiplyScalar(config.intensity);
         this.capeGlowMaterials.push({
           material: standard,
-          baseIntensity: config.intensity,
+          baseEmissive: standard.emissive.clone(),
+          glowEmissive,
           phase: this.profile.phaseOffset + this.capeGlowMaterials.length * 0.37,
         });
       }
@@ -265,8 +265,10 @@ export class Character {
 
     this.capeGlowTime += dt;
     for (const entry of this.capeGlowMaterials) {
-      const pulse = 0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15 + entry.phase);
-      entry.material.emissiveIntensity = entry.baseIntensity + config.pulse * pulse;
+      const pulse = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15 + entry.phase));
+      // Add the cape tint on top of the source GLB emissive value; preserve its
+      // original emissive intensity and any emissive map.
+      entry.material.emissive.copy(entry.glowEmissive).multiplyScalar(pulse).add(entry.baseEmissive);
     }
 
     const lightPulse = 0.92 + 0.08 * (0.5 + 0.5 * Math.sin(this.capeGlowTime * 1.15));
