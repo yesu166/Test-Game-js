@@ -59,6 +59,15 @@ Per scope instruction, **`island.glb` is intentionally NOT loaded yet**. Instead
 - Original base-colour maps and embedded textures remain in place. The glow is applied in memory only; the GLB assets remain byte-identical on disk. The existing `F` material-palette toggle continues to control the girl's untextured base colours independently of the emissive layer.
 - The added per-character cape light does not cast shadows and uses a short attenuation distance to limit scene cost.
 
+### Cape cloth motion and glow
+
+- Both capes use **rig-driven spring-damper cloth motion** on their existing authored bones; the GLB skinning, bind matrices and source files are not rewritten.
+- The girl's scarf root and nine cape-leaf bones each have independent spring state. The boy's five four-bone cape chains retain per-segment spring state with progressive lag.
+- Cape response includes movement acceleration/deceleration inertia, turning drag, low-amplitude wind gusts, a gravity-rest bias and damped settling. This is a lightweight skeletal cloth approximation, not a vertex-by-vertex or self-colliding cloth solver.
+- The cape meshes receive a soft material-emissive pulse plus one small, unshadowed point light attached to the cape rig. The girl's cape uses a rose-pink tint; the boy's cape uses a cool cyan tint.
+- Original base-colour maps and embedded textures remain in place. The glow is applied in memory only; the GLB assets remain byte-identical on disk. The existing `F` material-palette toggle continues to control the girl's untextured base colours independently of the emissive layer.
+- The added per-character cape light does not cast shadows and uses a short attenuation distance to limit scene cost.
+
 ## Physics, movement and companion
 
 - Rapier 60 Hz fixed-timestep kinematic capsule character controllers with autostep (`0.38 m` max height), snap-to-ground (`0.35 m`, disabled while ascending a jump so jump arcs are clean), 50° slope limit and a tiny grounded contact polish to eliminate mm-level solver residuals.
@@ -83,7 +92,7 @@ The source archive for the girl model contains only `2021.blend` and `textures/r
 
 ## Validation
 
-Automated Playwright suite (real Chrome, WebGL2 via SwiftShader) — **38/38 checks passed on two consecutive runs**, with **0 console errors, 0 page errors, 0 failed network requests**.
+Baseline automated Playwright suite (before the cape-cloth/glow branch; real Chrome, WebGL2 via SwiftShader) — **38/38 checks passed on two consecutive runs**, with **0 console errors, 0 page errors, 0 failed network requests**. The cape-cloth/glow changes are additive and still require a fresh browser build/smoke run before merging.
 
 Results and screenshots are saved in `screenshots/`:
 
